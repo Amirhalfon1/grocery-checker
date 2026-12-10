@@ -142,5 +142,5 @@ def fetch_prices(db_path: Path) -> bool:
 
 def prices_loop(db_path: Path) -> None:
     while True:
-        time.sleep(3 * 3600)
+        time.sleep(3 * 3600 if _stamp else 300)  # no prices yet: try again soon
         fetch_prices(db_path)
