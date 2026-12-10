@@ -82,6 +82,10 @@ AREA_FILE = service.DATA / "auto_area.json"
 
 def _save_list(prof: dict | None, text: str) -> None:
     f = _list_file(prof)
+    if not f.exists():  # never replace a saved list with an empty page's list before reading it
+        cloud_store.pull([f])
+        if f.exists() and not text.strip():
+            return
     if not f.exists() or f.read_text(encoding="utf-8") != text:
         f.write_text(text, encoding="utf-8")
         cloud_store.push(f)
@@ -236,6 +240,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/config":
             prof = _profile(dict(x.partition("=")[::2] for x in query.split("&") if x))
             lf = _list_file(prof)
+            if not lf.exists():  # on a server: the list may have reached the dataset after start-up
+                cloud_store.pull([lf])
             self._json({
                 "cities": service.DEFAULT_CITIES,
                 "chains": [{"key": k, "name": v.NAME, "default": k in DEFAULT_CHAINS,
