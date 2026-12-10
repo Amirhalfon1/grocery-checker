@@ -33,7 +33,20 @@ def _req(method: str, url: str, data: bytes | None = None, ctype: str = "applica
         return r.read()
 
 
+_public = False
+
+
 def _ensure_repo() -> None:
+    global _public
+    try:
+        info = json.loads(_req("GET", f"{_API}/api/datasets/{REPO}"))
+        _public = not info.get("private", False)
+        if _public:  # the lists are private: never save them to a public repository
+            print(f"המאגר {REPO} ציבורי – הרשימות לא יישמרו בו עד שיהפוך ל-Private", flush=True)
+        return
+    except urllib.error.HTTPError as e:
+        if e.code not in (401, 404):
+            raise
     try:
         _req("POST", f"{_API}/api/repos/create",
              json.dumps({"type": "dataset", "name": REPO.split("/")[1], "private": True}).encode())
@@ -74,6 +87,13 @@ def push(f: Path) -> None:
     global _timer
     if not enabled():
         return
+    if _public:
+        try:  # maybe it was made private since
+            _ensure_repo()
+        except Exception:
+            pass
+        if _public:
+            return
     with _lock:
         _pending[f.name] = f
         if _timer is None:
