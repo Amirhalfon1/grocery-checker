@@ -1,0 +1,15 @@
+[Unit]
+Description=Grocery checker web UI
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=grocery
+WorkingDirectory=/opt/grocery-checker
+# Listens on 127.0.0.1 only; reached from the phone through `tailscale serve` (private https).
+ExecStart=/usr/bin/python3 -m grocery_checker serve --no-browser --port 8765
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

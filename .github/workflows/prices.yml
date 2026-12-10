@@ -1,0 +1,46 @@
+# Twice a day: download prices and deals for the area and publish a ready database
+# (release "prices") for the app on Render. Keeps the previous one, so price history builds up.
+name: prices
+on:
+  schedule:
+    - cron: "0 3,11 * * *"   # about 05:00/06:00 and 13:00/14:00 in Israel
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: prices
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TZ: Asia/Jerusalem
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Previous database
+        run: |
+          mkdir -p data
+          if gh release download prices -p prices.db.gz -D data; then gunzip -f data/prices.db.gz; fi
+      - name: Download prices
+        env:
+          GC_CREDENTIALS: ${{ secrets.GC_CREDENTIALS }}
+        run: >
+          python -m grocery_checker update --max-age-hours 6
+          --city "ראשון לציון" --city "רחובות" --city "חולון" --city "נס ציונה"
+      - name: Publish
+        run: |
+          python - <<'PY'
+          import sqlite3
+          c = sqlite3.connect("data/prices.db")
+          c.execute("PRAGMA journal_mode=DELETE")
+          c.execute("VACUUM")
+          c.close()
+          PY
+          gzip -6 -c data/prices.db > prices.db.gz
+          date -Iseconds > stamp.txt
+          ls -la prices.db.gz data/prices.db
+          gh release view prices >/dev/null 2>&1 || gh release create prices --title "prices" --notes "Daily database for the app"
+          gh release upload prices prices.db.gz stamp.txt --clobber

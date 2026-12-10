@@ -1,0 +1,22 @@
+# Render (free web service): the app only; the prices come ready from GitHub (release "prices").
+services:
+  - type: web
+    name: grocery
+    runtime: python
+    plan: free
+    buildCommand: python --version
+    startCommand: python -m grocery_checker serve --no-browser --lan --port $PORT
+    healthCheckPath: /manifest.webmanifest
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: TZ
+        value: Asia/Jerusalem
+      - key: GC_PRICES_URL
+        value: https://github.com/Amirhalfon1/grocery-checker/releases/download/prices
+      - key: GC_DATA_REPO
+        value: amirhalfon/grocery-data
+      - key: APP_PASSWORD
+        sync: false
+      - key: HF_TOKEN
+        sync: false

@@ -1,0 +1,9 @@
+[Unit]
+Description=Download today's prices and promotions
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=grocery
+WorkingDirectory=/opt/grocery-checker
+ExecStart=/usr/bin/python3 -m grocery_checker update --city "ראשון לציון" --city "רחובות" --city "חולון" --city "נס ציונה" --max-age-hours 4

@@ -1,0 +1,102 @@
+"""Product thumbnails by barcode, cached on disk.
+
+Sources: Rami Levy's public product image CDN (clean studio packshots) first, then the picture on
+Shufersal's public product page, then Open Food Facts, but only for products whose photos a moderator
+marked as validated (user-uploaded OFF photos are often hands/kitchens). Misses are cached too (with
+the sources version, so a new source retries them once), and the user can mark a picture as wrong.
+"""
+from __future__ import annotations
+
+import json
+import re
+import threading
+from pathlib import Path
+
+from grocery_checker.net import fetch
+
+_lock = threading.Lock()
+_shufersal_slots = threading.Semaphore(2)  # the page loads many pictures at once: be gentle with the site
+SOURCES = "v2"  # bump when a source is added: cached misses are tried again once
+
+
+def _off(code: str) -> bytes | None:
+    data = json.loads(fetch(
+        f"https://world.openfoodfacts.org/api/v2/product/{code}?fields=image_front_small_url,states_tags",
+        timeout=10, retries=0))
+    product = data.get("product") or {}
+    if "en:photos-validated" not in product.get("states_tags", []):
+        return None
+    url = product.get("image_front_small_url")
+    return fetch(url, timeout=10, retries=0) if url else None
+
+
+def _rami_levy(code: str) -> bytes | None:
+    return fetch(f"https://img.rami-levy.co.il/product/{code}/small.jpg", timeout=10, retries=0)
+
+
+def _shufersal(code: str) -> bytes | None:
+    """The product picture on Shufersal's public product page (only products Shufersal sells)."""
+    with _shufersal_slots:
+        try:
+            page = fetch(f"https://www.shufersal.co.il/online/he/p/P_{code}", timeout=10, retries=0)
+        except RuntimeError:  # 404: not sold there
+            return None
+        m = re.search(rb'https://res\.cloudinary\.com/shufersal/[^"\' ]+?_P_' + code.encode() + rb'_\d+\.(?:png|jpg)', page)
+        return fetch(m.group(0).decode(), timeout=10, retries=0) if m else None
+
+
+def get(cache_dir: Path, code: str) -> bytes | None:
+    if not code.isdigit() or len(code) < 8:  # chain-internal codes (produce etc.) have no images
+        return None
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    img, miss = cache_dir / f"{code}.jpg", cache_dir / f"{code}.none"
+    if img.exists():
+        return img.read_bytes()
+    if miss.exists():
+        # "bad" = she marked the picture as wrong; an older version = tried before a source was added
+        if miss.read_text() in ("bad", SOURCES):
+            return None
+        miss.unlink(missing_ok=True)
+    for source in (_rami_levy, _shufersal, _off):
+        try:
+            data = source(code)
+        except Exception:
+            data = None
+        if data and data[:3] in (b"\xff\xd8\xff", b"\x89PN") or (data and data[:4] == b"RIFF"):
+            with _lock:
+                img.write_bytes(data)
+            return data
+    miss.write_text(SOURCES)
+    return None
+
+
+def get_large(cache_dir: Path, code: str) -> bytes | None:
+    """A sharper picture for the enlarged view (Rami Levy has 1024px); otherwise the regular one."""
+    if not code.isdigit() or len(code) < 8:
+        return None
+    small = get(cache_dir, code)
+    if not small:
+        return None  # no picture, or she marked it as wrong
+    big_dir = cache_dir / "large"
+    big_dir.mkdir(parents=True, exist_ok=True)
+    big = big_dir / f"{code}.jpg"
+    if big.exists():
+        return big.read_bytes()
+    try:
+        data = fetch(f"https://img.rami-levy.co.il/product/{code}/large.jpg", timeout=10, retries=0)
+    except Exception:
+        data = None
+    if data and data[:3] == b"\xff\xd8\xff":
+        with _lock:
+            big.write_bytes(data)
+        return data
+    return small
+
+
+def mark_bad(cache_dir: Path, code: str) -> None:
+    if not code.isdigit():
+        return
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    with _lock:
+        (cache_dir / f"{code}.jpg").unlink(missing_ok=True)
+        (cache_dir / f"{code}.none").write_text("bad")

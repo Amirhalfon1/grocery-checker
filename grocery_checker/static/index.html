@@ -1,0 +1,1743 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="סל זול">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg">
+<title>סל קניות זול</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --ink: #18202f; --muted: #6b7280; --line: #e6e8ec;
+    --accent: #0f766e; --accent-soft: #e3f3f0; --warn: #a16207; --warn-soft: #fef3c7;
+    --bad: #b91c1c; --bad-soft: #fee2e2; --good: #15803d; --good-soft: #dcfce7;
+    --radius: 14px; --nav-h: 62px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { font-family: -apple-system, "Segoe UI", "Rubik", Arial, sans-serif; background: var(--bg); color: var(--ink); font-size: 15px; }
+  header { position: sticky; top: 0; z-index: 20; padding: 12px 18px; padding-top: max(12px, env(safe-area-inset-top));
+           background: var(--card); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+  header h1 { margin: 0; font-size: 19px; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  .hdr-actions { margin-inline-start: auto; display: flex; gap: 8px; min-width: 0; }
+  .hdr-btn { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+  .set-btn { overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+  .set-btn span { color: var(--muted); font-size: 12px; }
+  /* settings: a panel over the page (side on desktop, bottom sheet on the phone) */
+  #setShade { display: none; position: fixed; inset: 0; z-index: 40; background: rgba(15,23,42,.35); }
+  body.settings-open #setShade { display: block; }
+  #view-settings { display: none !important; position: fixed; z-index: 41; background: var(--bg); overflow-y: auto; overscroll-behavior: contain; }
+  body.settings-open #view-settings { display: block !important; }
+  #view-settings > .card { border: 0; box-shadow: none; background: none; margin: 0; padding: 16px; }
+  .set-x { border: 0; background: none; font-size: 18px; padding: 4px 8px; color: var(--muted); }
+  @media (max-width: 899px) { #view-settings { inset-inline: 0; bottom: 0; max-height: 88vh; border-radius: 18px 18px 0 0;
+    padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -8px 30px rgba(0,0,0,.18); } }
+  @media (min-width: 900px) { #view-settings { top: 0; bottom: 0; left: 0; width: 420px; box-shadow: 8px 0 30px rgba(0,0,0,.15); } }
+  body.promos-open #promosToggle { background: var(--ink); color: #fff; }
+  .promo { border-top: 1px solid var(--line); padding: 10px 0 2px; }
+  #view-promos .chip { padding: 5px 11px; font-size: 13px; }
+  #view-promos .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  #view-promos .chip.on .muted { color: rgba(255,255,255,.7); }
+  .pm-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-top: 8px; padding-bottom: 2px; }
+  .pm-chips .chip { white-space: nowrap; flex: none; }
+  /* mouse: a thin visible scrollbar (the wheel also scrolls the row sideways) */
+  @media (pointer: fine) { .pm-chips { scrollbar-width: thin; padding-bottom: 6px; }
+    .pm-chips::-webkit-scrollbar { height: 6px; } .pm-chips::-webkit-scrollbar-thumb { background: #d4d7dd; border-radius: 3px; } }
+  .pm-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; margin: 10px 0 4px; }
+  .pm-sort { color: var(--muted); white-space: nowrap; } .pm-sort select { padding: 3px 6px; font-size: 12px; width: auto; }
+  .pm-tag { display: inline-block; border: 1px solid #fecaca; color: var(--bad); font-size: 12px; border-radius: 999px; padding: 1px 9px; font-weight: 600; }
+  .pm-meta { font-size: 12px; color: var(--muted); }
+  .promo .line { border-bottom: 0; padding: 7px 0; }
+  .deal-banner { border: 1px solid var(--line); border-radius: 12px; margin-top: 10px; background: #fff; }
+  .db-h { display: flex; align-items: center; }
+  .db-open { flex: 1; border: 0; background: none; text-align: start; padding: 9px 12px; font-size: 14px; font-weight: 600; }
+  .db-x { border: 0; background: none; color: var(--muted); padding: 9px 12px; }
+  .db-row { display: flex; gap: 10px; align-items: center; padding: 7px 12px; border-top: 1px solid var(--line); font-size: 13px; }
+  .db-row .dl { display: inline-block; border: 1px solid #fecaca; color: var(--bad); font-size: 11px; border-radius: 999px; padding: 0 8px; margin-top: 3px; }
+  .db-row .plus { width: 30px; height: 30px; font-size: 18px; }
+  #out.busy { opacity: .45; pointer-events: none; transition: opacity .2s; }
+  .unit-p { display: block; font-size: 11px; color: var(--muted); font-weight: 400; white-space: nowrap; }
+  details.moves { margin-top: 3px; font-size: 12px; }
+  details.moves summary { display: inline-block; list-style: none; cursor: pointer; color: var(--muted); font-size: 12px; }
+  details.moves[open] summary { color: var(--ink); }
+  details.moves .mv { display: block; margin-top: 4px; padding: 5px 10px; font-size: 12px; text-align: start; }
+  .pm-others { font-size: 12px; padding: 2px 0 6px; }
+  .pm-others summary { cursor: pointer; padding: 4px 0; }
+  .buy-more { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .buy-more .link { font-size: 12px; padding: 0 4px; font-weight: 600; color: var(--ink); }
+  .store-h .link { font-size: 12px; font-weight: 400; color: var(--muted); padding: 0 6px; }
+  body.ima #setBtn, body.ima [data-nav="results"], body.ima #view-results, body.ima .calc-bar, body.ima [data-pf="best"],
+  body.ima #view-promos .row:has(#pmChain), body.ima [data-a="cmp"], body.ima .cmp-mini, body.ima .pm-cmp.ok { display: none !important; }
+  header h1 small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+  body.ima-veg #view-list .thumb, body.ima-veg #acList .thumb, body.ima-veg #view-list .cat-mini { display: none; }
+  .drag { cursor: grab; touch-action: none; user-select: none; color: var(--muted); font-size: 22px; padding: 4px 2px; line-height: 1; }
+  .item.dragging { opacity: .85; box-shadow: 0 10px 24px rgba(16,24,40,.18); position: relative; z-index: 5; }
+  .zoom { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .zoom[hidden] { display: none; }
+  .zoom-card { background: #fff; border-radius: 16px; padding: 14px; width: min(100%, 460px); text-align: center; }
+  .zoom-card img { width: 100%; max-height: 65vh; object-fit: contain; }
+  .zoom-name { font-size: 17px; font-weight: 600; margin: 8px 0; }
+  .zoom-acts { display: flex; justify-content: space-between; align-items: center; }
+  .thumb img[data-code] { cursor: zoom-in; }
+  .unit-sel { border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; font-size: 14px; background: #fff; }
+  .ima-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+  .ima-tabs button { flex: 1; padding: 12px 6px; font-size: 16px; font-weight: 600; }
+  .ima-tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .ima-price { font-size: 14px; font-weight: 600; margin-top: 2px; }
+  .ima-total { display: flex; justify-content: space-between; align-items: baseline; border-top: 2px solid var(--ink); margin-top: 8px; padding: 10px 2px; font-size: 16px; }
+  .ima-total small { font-size: 12px; color: var(--muted); font-weight: 400; }
+  .fav-alt { border: 1px solid #fcd34d; background: #fffbeb; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; }
+  .fav-alt .muted { font-size: 13px; margin-top: 2px; }
+  .fav-btns { display: flex; gap: 8px; margin-top: 8px; } .fav-btns button { flex: 1; padding: 8px; font-size: 13px; }
+  .fav-btns .ghost { background: transparent; }
+  .whatif { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 1px dashed #9ca3af; border-radius: 12px;
+    padding: 8px 12px; font-size: 13px; margin-bottom: 10px; background: #fff; }
+  .pm-cmp { font-size: 12px; color: var(--muted); margin-top: 2px; } .pm-cmp.ok { color: var(--good); } .pm-cmp.fake { color: var(--bad); } .pm-cmp.pack { color: var(--ink); }
+  .pm-pct { display: block; font-size: 11px; color: var(--bad); font-weight: 600; }
+  .promo-h { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .promo .desc { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .promo .line:last-child { border-bottom: 0; }
+  .chip.on .muted { color: rgba(255,255,255,.75); }
+  .deal.best-deal { background: var(--good-soft); color: var(--good); }
+  .badge-new { background: #dc2626; color: #fff; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700; }
+  main { padding: 16px; display: grid; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .card + .card { margin-top: 14px; }
+  h2 { margin: 0 0 10px; font-size: 16px; }
+  .label { font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .grow { flex: 1; min-width: 0; }
+  input[type=text], input[type=search], select {
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; background: #fff; width: 100%; }
+  input:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  button { font: inherit; border-radius: 10px; border: 1px solid var(--line); background: #fff; padding: 9px 12px; cursor: pointer; color: inherit; }
+  button:active { transform: scale(.97); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .55; }
+  .icon-btn { width: 42px; height: 42px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 13px; cursor: pointer; font-size: 13px; user-select: none; }
+  [hidden] { display: none !important; }
+  .set-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; color: var(--muted); margin: 16px 4px 6px; }
+  .set-h .link { font-size: 12px; padding: 0; }
+  .set-grp { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
+  .set-r { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 14px; width: 100%;
+    background: none; border-radius: 0; border-inline: 0; border-bottom: 0; text-align: start; cursor: pointer; }
+  .set-grp > .set-r:first-child, .set-grp > #chains:first-child .set-r:first-child { border-top: 0; }
+  .set-more { justify-content: center; color: var(--muted); font-size: 13px; }
+  #view-settings .chip.on { background: var(--ink); border-color: var(--ink); }
+  #view-settings .chip.add { border-style: dashed; color: var(--muted); }
+  .set-r input[type=checkbox]:not(.sw) { width: 18px; height: 18px; accent-color: var(--ink); flex: none; margin: 0; }
+  .star { border: 0; background: none; padding: 0 4px; font-size: 18px; color: #cbd0d8; cursor: pointer; line-height: 1; }
+  .star.on { color: #d97706; } .star small { font-size: 10px; }
+  .sw { appearance: none; -webkit-appearance: none; flex: none; width: 40px; height: 24px; border-radius: 999px; background: #d4d7dd; position: relative;
+    cursor: pointer; transition: background .15s; margin: 0; }
+  .sw::after { content: ""; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: right .15s; }
+  .sw:checked { background: var(--ink); } .sw:checked::after { right: 19px; }
+  .seg-n { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg-n button { border: 0; border-radius: 0; padding: 5px 11px; font-size: 13px; background: #fff; border-inline-start: 1px solid var(--line); }
+  .seg-n button:first-child { border-inline-start: 0; } .seg-n button.on { background: var(--ink); color: #fff; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* thumbnails */
+  .thumb { position: relative; width: 48px; height: 48px; flex: none; border-radius: 10px; background: #f1f3f5;
+           display: flex; align-items: center; justify-content: center; font-size: 22px; overflow: hidden; }
+  .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+  .thumb.sm { width: 36px; height: 36px; font-size: 17px; border-radius: 8px; }
+
+  /* autocomplete */
+  .ac { position: relative; }
+  .ac-list { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 30; background: #fff; border: 1px solid var(--line);
+             border-radius: 12px; box-shadow: 0 12px 30px rgba(16,24,40,.12); max-height: 60vh; overflow: auto; }
+  .ac-list[hidden], .results[hidden] { display: none; }
+  .opt { display: flex; gap: 10px; align-items: center; padding: 8px 10px; cursor: pointer; border-bottom: 1px solid #f2f3f5; }
+  .opt:last-child { border-bottom: 0; }
+  .opt.active, .opt:hover { background: var(--accent-soft); }
+  .opt .t { font-weight: 600; font-size: 14px; line-height: 1.3; }
+  .opt .m { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .opt .p { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: left; }
+  .tag { display: inline-block; background: #f1f3f5; color: #374151; border-radius: 6px; padding: 1px 6px; font-size: 11px; margin-inline-end: 4px; }
+  .group-h { display: flex; justify-content: space-between; align-items: center; margin: 6px 2px 2px; font-size: 14px; }
+  details.miss summary { cursor: pointer; list-style: none; display: inline-block; margin-top: 3px; }
+  details.miss ul { margin: 6px 0 2px; padding-inline-start: 18px; font-size: 13px; color: var(--bad); }
+  .cat-sel { width: auto; padding: 4px 6px; font-size: 13px; border-radius: 8px; }
+  .cat-h { font-size: 13px; font-weight: 600; color: var(--muted); margin: 10px 2px 2px; }
+  .group-h.lib { margin-top: 16px; padding-top: 12px; border-top: 2px solid var(--line); }
+  button.link { border: 0; background: none; color: var(--accent); padding: 4px; font-size: 13px; text-decoration: underline; }
+  .item.in-lib { background: #fafafa; }
+  .tag.alt { background: #ede9fe; color: #5b21b6; }
+  .alt-row { display: flex; gap: 10px; align-items: center; padding: 7px 4px; border-bottom: 1px solid #f2f3f5; cursor: pointer; }
+  .alt-row input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+  .tag.size { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+  /* list */
+  .items { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .item { border: 1px solid var(--line); border-radius: 14px; padding: 10px; background: #fff; }
+  .item .top { display: flex; gap: 10px; align-items: flex-start; }
+  .item .top > .check { align-self: center; }
+  .thumb.lg { width: 64px; height: 64px; border-radius: 12px; font-size: 26px; background: #fff; border: 1px solid var(--line); }
+  .item .nm { font-weight: 600; font-size: 15px; line-height: 1.3; word-break: break-word; }
+  .item .sz { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .item .dl { display: inline-block; border: 1px solid #fecaca; color: var(--bad); font-size: 11px; border-radius: 999px; padding: 1px 8px; margin-top: 5px; }
+  .cat-mini { position: relative; flex: none; font-size: 14px; padding: 2px 4px; border-radius: 6px; opacity: .7; cursor: pointer; line-height: 1; }
+  .cat-mini small { font-size: 9px; color: var(--muted); margin-inline-start: 1px; }
+  .cat-mini:hover { opacity: 1; background: #f1f3f5; }
+  .cat-mini select { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .item .bot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid #f1f3f5; }
+  .item .bot .qty { border-radius: 999px; }
+  .item .bot .qty button { width: 40px; height: 36px; font-size: 20px; }
+  .item .bot .qty span { min-width: 36px; font-size: 16px; font-weight: 600; border-inline: 1px solid var(--line); line-height: 36px; }
+  .thumb.md { width: 46px; height: 46px; border-radius: 10px; background: #fff; border: 1px solid var(--line); font-size: 20px; }
+  .lib-row { padding: 8px 10px; background: #fff !important; }
+  .lib-row .top { align-items: center; }
+  .lib-row .nm { font-size: 14px; }
+  .lib-row .dots { border: 0; background: none; color: var(--muted); font-size: 20px; padding: 4px 6px; flex: none; }
+  .plus { width: 36px; height: 36px; border-radius: 50%; padding: 0; font-size: 20px; flex: none; border: 1.5px solid #9ca3af; background: #fff; line-height: 1; }
+  .plus.on { background: var(--ink); color: #fff; border-color: var(--ink); font-size: 16px; }
+  .item .more { border: 0; background: none; color: var(--muted); font-size: 13px; padding: 6px 4px; }
+  .drawer { margin-top: 8px; }
+  .cmp-mini { background: #f7f8fa; border-radius: 10px; padding: 7px 10px; font-size: 13px; }
+  .cmp-mini .pr { display: flex; justify-content: space-between; padding: 1px 0; }
+  .acts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+  .acts button { padding: 7px 2px; font-size: 11px; color: var(--muted); border-radius: 10px; line-height: 1.3; }
+  .acts button b { display: block; font-size: 17px; font-weight: 400; }
+  .acts button.danger { color: var(--bad); }
+  .item .meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .item input.nm-edit { padding: 6px 8px; font-weight: 600; }
+  .qty { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; flex: none; }
+  .qty button { border: 0; border-radius: 0; width: 32px; height: 34px; padding: 0; font-size: 17px; }
+  .qty span { min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; font-size: 14px; }
+  .results { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 4px; }
+
+  /* results */
+  main > section { min-width: 0; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; scrollbar-width: none; }
+  .tab { padding: 7px 12px; border-radius: 999px; cursor: pointer; border: 1px solid var(--line); background: #fff; font-size: 13px; white-space: nowrap; }
+  .tab.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .store { margin-bottom: 16px; }
+  .hero-row { display: flex; gap: 10px; align-items: stretch; }
+  .hero { flex: 1; min-width: 0; overflow-wrap: anywhere; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+  .hero .k { font-size: 12px; color: var(--muted); } .hero .v { font-size: 28px; font-weight: 700; margin: 2px 0; font-variant-numeric: tabular-nums; }
+  .hero .s { font-size: 13px; color: var(--good); font-weight: 600; } .hero .m { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .send-btn { flex: none; width: 64px; border-radius: var(--radius); background: var(--ink); color: #fff; border: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 4px; font-size: 26px; padding: 6px; }
+  .send-btn small { font-size: 10px; font-weight: 600; } .send-btn:disabled { opacity: .5; }
+  .qwrap { position: relative; flex: none; display: flex; }
+  .qbadge { position: absolute; top: -6px; right: -6px; min-width: 19px; height: 19px; padding: 0 4px; border-radius: 999px; background: var(--ink);
+    color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 2px solid var(--card);
+    font-variant-numeric: tabular-nums; }
+  .store .cat-h { margin-top: 8px; }
+  .store-h { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; padding: 6px 0; border-bottom: 2px solid var(--ink); }
+  .line { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .line .what { flex: 1; min-width: 0; }
+  .line .what .a { font-size: 14px; }
+  .line .what .b { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+  .b-exact { background: var(--good-soft); color: var(--good); }
+  .b-produce { background: var(--accent-soft); color: var(--accent); }
+  .b-approx { background: var(--warn-soft); color: var(--warn); }
+  .b-none { background: var(--bad-soft); color: var(--bad); }
+  .out-of-stock { background: var(--bad-soft); border-radius: 10px; padding: 0 10px; margin-top: 10px; }
+  .out-of-stock .store-h, .out-of-stock .a, .out-of-stock .num { color: var(--bad); }
+  .out-of-stock .line { border-color: #fecaca; }
+  .out-of-stock .oos-subs { background: #fff; border-radius: 8px; padding: 4px 8px; margin-top: 6px; color: var(--ink); }
+  .out-of-stock .oos-subs .num, .out-of-stock .oos-subs div { color: inherit; }
+  .missing { background: var(--bad-soft); color: var(--bad); padding: 9px 11px; border-radius: 10px; font-size: 13px; margin-top: 8px; }
+  .empty { text-align: center; padding: 46px 18px; color: var(--muted); }
+  .log { background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 10px; font: 12px/1.5 ui-monospace, Menlo, monospace;
+         max-height: 220px; overflow: auto; white-space: pre-wrap; margin-top: 10px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .deal { display: inline-block; background: #fde68a; color: #78350f; border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 600; margin-top: 3px; }
+  .deals { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .deals .deal { margin-top: 0; }
+  .deal.sub { background: #fef3c7; font-weight: 400; }
+  .deal.hint.sub { background: #fffbeb; }
+  details.tips { margin-top: 5px; font-size: 12px; }
+  details.tips summary { display: inline-block; cursor: pointer; color: var(--accent); background: var(--accent-soft); padding: 2px 9px; border-radius: 999px; list-style: none; }
+  details.tips[open] summary { margin-bottom: 4px; }
+  details.tips .deals { margin-top: 4px; }
+  .tip-h { margin-top: 6px; font-weight: 600; color: #166534; }
+  .deal.chip-1 { display: inline-block; margin-top: 4px; }
+  .item .check { width: 26px; height: 26px; flex: none; accent-color: var(--good); cursor: pointer; }
+  .undo { position: fixed; inset-inline: 16px; bottom: calc(var(--nav-h) + 80px); z-index: 51; background: var(--ink); color: #fff;
+          padding: 10px 14px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+  .undo[hidden] { display: none; }
+  .undo button { background: none; border: 0; color: #5eead4; font-weight: 700; }
+  @media (min-width: 900px) { .undo { inset-inline: auto; left: 50%; transform: translateX(-50%); bottom: 30px; min-width: 320px; } }
+  details.cheaper { margin-top: 5px; font-size: 12px; }
+  details.cheaper summary { color: #166534; background: #dcfce7; display: inline-block; padding: 2px 8px; border-radius: 6px; cursor: pointer; }
+  .cheap-row { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+  .deal.outside { background: #e0f2fe; color: #075985; font-weight: 400; }
+  .deal.hint { background: #fff7ed; color: #9a3412; font-weight: 400; }
+  .was { text-decoration: line-through; color: var(--muted); font-size: 12px; display: block; }
+  .switch { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
+  .switch input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .thumb img { cursor: zoom-out; }
+  /* live scanner */
+  .scanner { position: fixed; inset: 0; z-index: 60; background: #000; display: flex; flex-direction: column; }
+  .scanner[hidden] { display: none; }
+  .scanner video { flex: 1; width: 100%; min-height: 0; object-fit: cover; }
+  .scanner .frame { position: absolute; left: 10%; right: 10%; top: 38%; height: 22%; border: 3px solid rgba(255,255,255,.85);
+                    border-radius: 14px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; transition: border-color .15s; }
+  .scanner .frame.hit { border-color: #22c55e; }
+  .scanner .bar { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: #111; color: #fff; display: flex; gap: 10px; align-items: center; }
+  .scanner .bar .grow { font-size: 14px; }
+  .scanner .bar button { background: #fff; color: #111; border: 0; font-weight: 600; }
+  .toast { position: fixed; inset-inline: 16px; bottom: calc(var(--nav-h) + 80px); z-index: 50; background: var(--ink); color: #fff;
+           padding: 11px 14px; border-radius: 12px; text-align: center; font-size: 14px; opacity: 0; transform: translateY(10px);
+           transition: .2s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: none; }
+
+  /* layout: mobile = one view + bottom nav; desktop = two columns */
+  .bottom-nav { position: fixed; inset-inline: 0; bottom: 0; z-index: 25; height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+                padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line); display: flex; }
+  .bottom-nav button { flex: 1; border: 0; border-radius: 0; background: none; display: flex; flex-direction: column; align-items: center;
+                       justify-content: center; gap: 2px; font-size: 12px; color: var(--muted); }
+  .bottom-nav button b { font-size: 20px; font-weight: 400; }
+  .bottom-nav button.on { color: var(--accent); font-weight: 600; }
+  .calc-bar { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px); margin-top: 14px; z-index: 15; }
+  .calc-bar button { width: 100%; padding: 14px; font-size: 16px; border-radius: 12px; box-shadow: 0 6px 18px rgba(15,118,110,.25); }
+
+  @media (max-width: 899px) {
+    main { padding: 12px 12px calc(var(--nav-h) + env(safe-area-inset-bottom) + 20px); }
+    main > section { display: none; }
+    body[data-view="list"] #view-list, body[data-view="results"] #view-results,
+    body[data-view="promos"] #view-promos { display: block; }
+    #promosToggle { display: none; }
+  }
+  @media (min-width: 900px) {
+    main { grid-template-columns: minmax(400px, 480px) 1fr; grid-template-areas: "list results"; align-items: start; padding: 20px 26px; }
+    #view-list { grid-area: list; } #view-results { grid-area: results; position: sticky; top: 76px;
+      max-height: calc(100vh - 92px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; }
+    .bottom-nav { display: none; }
+    #view-promos { grid-area: results; display: none; position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; }
+    body.promos-open #view-promos { display: block; } body.promos-open #view-results { display: none; }
+    .calc-bar { bottom: 16px; }
+    .toast { inset-inline: auto; left: 50%; transform: translate(-50%, 10px); bottom: 30px; }
+    .toast.show { transform: translate(-50%, 0); }
+  }
+.veg-got { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+.line:has(.veg-got:checked) { opacity: .45; } .line:has(.veg-got:checked) .a { text-decoration: line-through; }
+</style>
+</head>
+<body data-view="list">
+<header>
+  <h1>🛒 סל קניות זול</h1>
+  <div class="hdr-actions">
+    <button id="promosToggle" class="hdr-btn">🏷️ מבצעים בסניפים</button>
+    <button id="setBtn" class="hdr-btn set-btn" title="הגדרות: אזור, רשתות וחישוב">⚙️ <span id="setSummary"></span></button>
+  </div>
+</header>
+
+<main>
+  <div id="setShade"></div>
+  <section id="view-settings" role="dialog" aria-label="הגדרות">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">הגדרות</h2>
+        <button id="setClose" class="set-x" aria-label="סגירה">✕</button></div>
+      <div class="set-h">אזור</div>
+      <div class="set-grp"><div class="chips" id="cities" style="padding:10px 12px"></div>
+        <div class="row" id="cityAddRow" style="padding:0 12px 10px" hidden>
+          <input type="text" id="newCity" class="grow" placeholder="שם העיר…">
+          <button id="addCity">הוסף</button>
+        </div></div>
+      <div class="set-h"><span>רשתות · ★ = מועדפת כשהמחיר שווה</span><span id="chainBulk" hidden><button class="link" id="chainsAll">בחר הכול</button> · <button class="link" id="chainsNone">נקה</button></span></div>
+      <div class="set-grp">
+        <div style="padding:8px 12px 4px"><input type="search" id="chainQ" placeholder="חיפוש רשת…" style="width:100%"></div>
+        <div id="chains"></div>
+        <button class="set-r set-more" id="chainsMore"></button>
+      </div>
+      <div class="set-h">חישוב</div>
+      <div class="set-grp">
+        <div class="set-r"><span class="grow">פיצול עד</span><div class="seg-n" id="maxSeg"></div>
+          <select id="maxStores" hidden><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></div>
+        <input type="checkbox" id="usePromos" checked hidden><!-- deals are always included -->
+        <label class="set-r"><span class="grow">מבצעי מועדון <span class="muted" style="font-size:12px">(דורש חברות)</span></span><input type="checkbox" class="sw" id="useClub"></label>
+      </div>
+      <div class="set-h">מחירים</div>
+      <div class="set-grp">
+        <div class="set-r"><span class="grow muted" id="coverage" style="font-size:13px"></span><button id="updateBtn" style="padding:6px 12px;font-size:13px">עדכון</button></div>
+      </div>
+      <details id="logBox" style="margin-top:8px" hidden>
+        <summary>יומן עדכון</summary>
+        <div class="log" id="log"></div>
+      </details>
+    </div>
+  </section>
+
+  <section id="view-list">
+    <div class="card">
+      <h2>רשימת קניות</h2>
+      <div class="row">
+        <div class="ac grow">
+          <input type="search" id="q" placeholder="הקלידי מוצר, מותג או ברקוד…" autocomplete="off" enterkeyhint="search">
+          <div class="ac-list" id="acList" hidden></div>
+        </div>
+        <button class="icon-btn" id="scanBtn" title="סריקת ברקוד במצלמה">📷</button>
+        <input type="file" id="scanFile" accept="image/*" capture="environment" hidden>
+      </div>
+      <div class="muted" style="margin-top:6px">בחירה מהרשימה נועלת מוצר מדויק (מותג וגודל). Enter מוסיף כטקסט חופשי.</div>
+      <div id="dealBanner"></div>
+      <div class="items" id="items"></div>
+    </div>
+    <div class="calc-bar"><button class="primary" id="planBtn">חשב את הסל הזול ביותר</button></div>
+  </section>
+
+  <section id="view-promos">
+    <div class="card">
+      <h2 style="margin-top:0">🏷️ מבצעים</h2>
+      <div class="row" style="gap:8px"><select id="pmChain" class="grow"></select><select id="pmCity" style="flex:0 1 40%"></select></div>
+      <div class="chips" id="pmStores" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:8px"><input type="search" id="pmQ" class="grow" placeholder="חיפוש במבצעים…"></div>
+      <div class="pm-chips" id="pmFilters">
+        <span class="chip" data-pf="best" title="רק מבצעים שאין להם מחיר זול יותר בערים וברשתות שבחרת">🏆 הכי זול באזור</span>
+        <span class="chip" data-pf="mine" title="מוצרים שיש לך ברשימה או במאגר">📝 מהרשימה שלי</span>
+      </div>
+      <div class="pm-chips" id="pmCats"></div>
+      <div class="pm-bar"><span class="muted" id="pmCount"></span>
+        <label class="pm-sort">מיון: <select id="pmSort"><option value="new">חדשים</option><option value="discount">הנחה הכי גדולה</option>
+          <option value="ending">נגמרים בקרוב</option><option value="price">מחיר</option></select></label></div>
+      <div id="pmList"></div>
+      <button id="pmMore" hidden style="width:100%;margin-top:10px">עוד מבצעים</button>
+    </div>
+  </section>
+
+  <section id="view-results">
+    <div id="out"><div class="card empty">בנו רשימה ולחצו על <b>חשב את הסל הזול ביותר</b>.</div></div>
+  </section>
+</main>
+
+<nav class="bottom-nav">
+  <button data-nav="list" class="on"><b>📝</b>רשימה</button>
+  <button data-nav="results"><b>💰</b>תוצאות</button>
+  <button data-nav="promos"><b>🏷️</b>מבצעים</button>
+</nav>
+<div class="toast" id="toast"></div>
+<div class="zoom" id="zoom" hidden></div>
+<div class="undo" id="undo" hidden><span id="undoMsg"></span><button id="undoBtn">ביטול</button></div>
+<div class="scanner" id="scanner" hidden>
+  <video id="scanVideo" playsinline muted autoplay></video>
+  <div class="frame" id="scanFrame"></div>
+  <div class="bar"><div class="grow" id="scanMsg">כווני את הברקוד למסגרת</div><button id="scanClose">סיום</button></div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+// the simple page for someone else (/ima): own list, two fixed stores, a screen for each
+const PROFILE = window.PROFILE || null;
+const LS = { get: (k) => localStorage.getItem((PROFILE ? PROFILE.key + ":" : "") + k),
+             set: (k, v) => localStorage.setItem((PROFILE ? PROFILE.key + ":" : "") + k, v) };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = (n) => "₪" + Number(n).toFixed(2);
+const range = (a, b) => a === b ? money(a) : `${money(a)}–${Number(b).toFixed(2)}`;
+const state = { added: new Set(), open: new Set(), cmpCache: {}, favorites: [], watch: {}, libOpen: !!LS.get("gc-libOpen"), libFilter: "", cities: [], selectedCities: [], chains: [], selectedChains: [], items: [], lastResult: null, tab: "split" };
+
+async function api(path, body) {
+  if (PROFILE && body !== undefined) body = { ...body, profile: PROFILE.key };
+  const opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opts);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+// fruit and vegetables without a photo: the closest emoji by name (first match wins, so "תפוח אדמה" before "תפוח")
+const PRODUCE_EMOJI = [["תפוח אדמה|תפוחי אדמה|תפוא|תפו א|תפו\"א", "🥔"], ["בטטה", "🍠"], ["עגבני|שרי", "🍅"],
+  ["מלפפון|קישוא|לוף", "🥒"], ["תפוח|תפוחים", "🍎"], ["אגס", "🍐"], ["בננה", "🍌"], ["תפוז|קלמנטינה|מנדרינה|אשכולית|פומלית|פומלה", "🍊"],
+  ["לימון|ליים", "🍋"], ["ענב", "🍇"], ["אבטיח", "🍉"], ["מלון", "🍈"], ["תות", "🍓"], ["דובדבן", "🍒"],
+  ["אפרסק|נקטרינה|שזיף|משמש", "🍑"], ["מנגו", "🥭"], ["אננס", "🍍"], ["קוקוס", "🥥"], ["קיווי", "🥝"], ["אבוקדו", "🥑"],
+  ["חציל", "🍆"], ["גזר", "🥕"], ["תירס", "🌽"], ["צ'ילי|פלפל חריף|חריף", "🌶️"], ["פלפל|גמבה", "🫑"], ["ברוקולי|כרובית", "🥦"],
+  ["חסה|כרוב|תרד|עלי|סלרי|מנגולד|בייבי", "🥬"], ["שום", "🧄"], ["בצל|כרישה", "🧅"], ["פטריות|פטריה|שמפיניון|פורטובלו", "🍄"],
+  ["בוטן|בוטנים", "🥜"], ["ערמונים|אגוז|שקדים|קשיו|פקאן", "🌰"], ["זית", "🫒"], ["אוכמני", "🫐"], ["ג'ינג'ר|גינגר|ג'ינגר", "🫚"],
+  ["אפונה", "🫛"], ["שעועית|פול", "🫘"], ["פטרוזיליה|כוסברה|שמיר|נענע|בזיל|עירית|רוזמרין|טימין|מרווה|תבלין", "🌿"],
+  ["דלעת", "🎃"], ["ביצים|ביצה", "🥚"], ["צנון|צנונית|סלק|לפת", "🥕"], ["רימון|רימונים", "🍎"], ["תמר", "🌴"]]
+  .map(([w, e]) => [new RegExp(`(^|\\s)[והבלמש]?(${w})`), e]);
+function produceEmoji(name) {
+  const n = " " + String(name || "").replace(/[-–,()]/g, " ");
+  return (PRODUCE_EMOJI.find(([re]) => re.test(n)) || [])[1] || "";
+}
+function thumb(code, weighted, cls = "", name = "") {
+  const produce = weighted || (name && CATS && categorize(name, false) === "produce");
+  const icon = PROFILE ? "🛒" : (produce && produceEmoji(name)) || (weighted ? "🧺" : "🛒");
+  const img = code && code.length >= 8
+    ? `<img src="/api/image/${code}" data-code="${code}" loading="lazy" alt="" title="לחצי להגדלה" onerror="this.remove()">` : "";
+  return `<div class="thumb ${cls}">${icon}${img}</div>`;
+}
+const metaTags = (_brand, size) => size ? `<span class="tag size">${esc(size)}</span>` : "";
+
+// a deal as separate tags: price ("2 ב-₪30") · limit · validity; the chain's own text is in the tooltip
+const dealTags = (d, cls = "", icon = "🏷️") => !d ? "" : `<div class="deals" title="${esc(d.text)}">
+  <span class="deal ${cls}">${icon} ${esc(d.price)}</span>${d.tags.slice(1).map((t) => `<span class="deal ${cls} sub">${esc(t)}</span>`).join("")}${d.until ? `<span class="deal ${cls} sub">בתוקף עד ${esc(d.until)}</span>` : ""}</div>`;
+const dealTag = (d, cls = "") => dealTags(d, cls);
+// "4 ב-₪20" -> "4 ב-₪20 · ₪5.00 ליח׳": a multi-buy deal shows what one unit costs
+const dealLabel = (d) => esc(d.price) + (d.unit && /^\d/.test(d.price) ? ` · ${money(d.unit)} ליח׳` : "");
+// all "you could save" notes of a line, folded into one small toggle
+function tipsHtml(it) {
+  // the same kind of tip ("buy 2") in a selected chain and in another chain: one line, cheapest first
+  // the "buy more" deal has its own line (buyMoreHtml); the toggle keeps the rest
+  const parts = [it.hint ? dealTags(it.hint, "hint", "💡") : "", outsideTag(it.outside),
+                 it.cheaper?.length ? cheaperList(it) : ""].filter(Boolean);
+  if (!parts.length) return "";
+  return `<details class="tips"><summary>💡 ${parts.length === 1 ? "הצעה לחיסכון" : parts.length + " הצעות לחיסכון"}</summary>${parts.join("")}</details>`;
+}
+const cheaperList = (it) => `<div class="tip-h">💸 תחליפים זולים יותר (מחיר ל${esc(it.cheaper[0].per)})</div>` +
+  it.cheaper.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm")}
+    <div class="grow"><div>${c.other_size ? `<span class="tag size">📦 אותו מוצר, אריזה אחרת</span> ` : ""}${esc(c.name)}</div><div class="muted" style="font-size:12px">${money(c.price)} · ${money(c.unit_price)} ל${esc(c.per)} במקום ${money(c.orig_unit_price)} (−${c.saving_pct}%) · ${esc(c.chains.slice(0, 3).join(", "))}</div></div>
+    <button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">➕ כתחליף</button></div>`).join("");
+
+// cheaper product of the same kind (price per 100 g / 100 ml / unit), can be added as a substitute
+const cheaperHtml = (it) => !it.cheaper?.length ? "" : `<details class="cheaper"><summary>💸 ${it.cheaper.length === 1 ? "תחליף זול יותר" : it.cheaper.length + " תחליפים זולים יותר"} – עד ${it.cheaper[0].saving_pct}% פחות ל${esc(it.cheaper[0].per)}</summary>
+  ${it.cheaper.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm")}
+    <div class="grow"><div>${esc(c.name)}</div><div class="muted" style="font-size:12px">${money(c.price)} · ${money(c.unit_price)} ל${esc(c.per)} במקום ${money(c.orig_unit_price)} · ${esc(c.chains.slice(0, 3).join(", "))}</div></div>
+    <button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">➕ כתחליף</button></div>`).join("")}</details>`;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-addalt]"); if (!b) return;
+  const item = state.items.find((x) => x.pin && x.pin === b.dataset.for);
+  if (!item) { toast("המוצר לא נמצא ברשימה"); return; }
+  item.alts = [...new Set([...(item.alts || []), b.dataset.addalt])];
+  renderItems(); saveListSoon(); b.disabled = true; b.textContent = "✓ נוסף";
+  toast("נוסף כתחליף. חשבי שוב כדי לראות את ההשפעה");
+});
+
+// cheaper in a chain that is not selected in the filters (same cities)
+const outsideTag = (t) => !t ? "" : `<div class="deals" title="${esc(t.store)}"><span class="deal outside">🔎 מחוץ לרשתות שבחרת: ב${esc(t.chain)} ${t.kind === "price"
+  ? `זה ${money(t.total)} במקום ${money(t.inside)}${t.deal ? ` (מבצע ${esc(t.deal.price)}${t.deal.until ? ", עד " + esc(t.deal.until) : ""})` : ""}`
+  : `יש מבצע ${esc(t.deal.price)} – ${money(t.unit)} ליחידה במקום ${money(t.inside_unit)}${t.deal.until ? ", עד " + esc(t.deal.until) : ""}`}</span></div>`;
+// a cheaper multi-buy deal somewhere else in the area, as one plain sentence
+function multiTag(u, o) {
+  const opts = [{ where: u.chains.join(" וב"), price: u.price, unit: u.unit, until: u.until, out: false },
+                { where: o.chain, price: o.deal.price, unit: o.unit, until: o.deal.until, out: true }].sort((a, b) => a.unit - b.unit);
+  return `<div class="deals"><span class="deal hint">💡 כדאי לדעת – מבצעים על כמה יחידות (עכשיו ${money(u.now_unit)} ליח׳): ${opts.map((x) =>
+    `ב${esc(x.where)}${x.out ? " (לא בין הרשתות שבחרת)" : ""} ${esc(x.price)} = ${money(x.unit)} ליח׳`).join(" · ")}${opts[0].until ? `, עד ${esc(opts[0].until)}` : ""}</span></div>`;
+}
+// "buy 4?": one line under the product, with a button that sets the quantity on the list
+function buyMoreHtml(it) {
+  const u = it.upsell;
+  if (!u || !(u.min_qty > it.qty)) return "";
+  const n = u.min_qty;
+  return `<div class="buy-more">💡 ${esc(u.price)} ב${esc(u.chains.join(" / "))} = ${money(u.unit)} ליח׳ (עכשיו ${money(u.now_unit)})
+    <button class="link" data-buymore="${n}" data-pin="${esc(it.pin || "")}" data-raw="${esc(it.raw)}">לקנות ${n}</button></div>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-buymore]"); if (!b) return;
+  const item = state.items.find((x) => x.active !== false && (b.dataset.pin ? x.pin === b.dataset.pin : (x.info?.name || x.name) === b.dataset.raw));
+  if (!item) { toast("המוצר לא נמצא ברשימה"); return; }
+  item.qty = +b.dataset.buymore; renderItems(); saveListSoon();
+  toast(`הכמות עודכנה ל-${item.qty}. מחשב מחדש…`); runPlan();
+});
+const upsellTag = (u) => !u ? "" : `<div class="deals" title="${esc(u.text)}"><span class="deal hint">💡 כדאי לדעת: ב${esc(u.chains.join(" וב"))} יש מבצע ${esc(u.price)} (${money(u.unit)} ליחידה במקום ${money(u.now_unit)})${u.until ? ", בתוקף עד " + esc(u.until) : ""}</span></div>`;
+
+// tap a product picture: see it large (a sharper version when there is one); "wrong picture?" hides it
+document.addEventListener("click", (e) => {
+  const img = e.target.closest(".thumb img[data-code]");
+  if (!img || img.closest(".opt")) return;
+  e.stopPropagation(); e.preventDefault();
+  const code = img.dataset.code, name = img.closest(".item, .line, .cheap-row")?.querySelector(".nm, .a, .grow > div")?.textContent || "";
+  const box = $("#zoom");
+  box.innerHTML = `<div class="zoom-card"><img src="/api/image/large/${code}" alt="" onerror="this.src='/api/image/${code}'">
+    <div class="zoom-name">${esc(name)}</div>
+    <div class="zoom-acts"><button class="link" data-zoom-bad="${code}">תמונה לא נכונה?</button><button data-zoom-close>סגירה</button></div></div>`;
+  box.hidden = false;
+}, true);
+document.addEventListener("click", async (e) => {
+  const box = $("#zoom"); if (box.hidden) return;
+  const bad = e.target.closest("[data-zoom-bad]");
+  if (bad) {
+    if (!confirm("להסתיר את התמונה הזו? (למשל תמונה לא קשורה למוצר)")) return;
+    await api("/api/image/bad", { code: bad.dataset.zoomBad }).catch(() => {});
+    document.querySelectorAll(`img[data-code="${bad.dataset.zoomBad}"]`).forEach((x) => x.remove());
+    box.hidden = true; toast("התמונה הוסתרה"); return;
+  }
+  if (e.target === box || e.target.closest("[data-zoom-close]")) box.hidden = true;
+});
+
+function showUndo(msg, fn) {
+  $("#undoMsg").textContent = msg + " – הועבר למאגר"; $("#undo").hidden = false;
+  $("#undoBtn").onclick = () => { $("#undo").hidden = true; fn(); };
+  clearTimeout(showUndo.t); showUndo.t = setTimeout(() => { $("#undo").hidden = true; }, 4000);
+}
+
+// ---------- navigation (mobile) ----------
+function go(view) {
+  document.body.dataset.view = view;
+  document.querySelectorAll("[data-nav]").forEach((b) => b.classList.toggle("on", b.dataset.nav === view));
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll("[data-nav]").forEach((b) => b.onclick = () => go(b.dataset.nav));
+const isMobile = () => matchMedia("(max-width: 899px)").matches;
+const openSettings = (on) => document.body.classList.toggle("settings-open", on);
+$("#setBtn").onclick = () => openSettings(true);
+$("#setClose").onclick = $("#setShade").onclick = () => openSettings(false);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") openSettings(false); });
+
+// ---------- list <-> text (same format as shopping_list.txt) ----------
+function parseText(text) {
+  const items = [];
+  for (let line of text.split("\n")) {
+    const catM = line.match(/#.*\bcat:(\w+)/), atM = line.match(/#.*\bat:(\w+)/), unitM = line.match(/#.*\bunit:(\w+)/);
+    line = line.split("#")[0].trim();
+    if (!line) continue;
+    const active = !line.startsWith("~");
+    if (!active) line = line.replace(/^~\s*/, "");
+    let qty = 1, m;
+    if ((m = line.match(/\*\s*(\d+(?:\.\d+)?)\s*$/))) { qty = parseFloat(m[1]); line = line.slice(0, m.index).trim(); }
+    if (/^\d{8,}$/.test(line)) line = "@" + line;
+    const codes = [...line.matchAll(/@(\d+)/g)].map((x) => x[1]);
+    line = line.replace(/@\d+/g, " ").replace(/\s+/g, " ").trim();
+    items.push({ name: line, qty, pin: codes[0] || "", alts: codes.slice(1), info: null, active, cat: catM ? catM[1] : "", at: atM ? atM[1] : "", unit: unitM ? unitM[1] : "" });
+  }
+  return items;
+}
+const note = (i) => { const n = [i.cat && "cat:" + i.cat, i.at && "at:" + i.at, i.unit && "unit:" + i.unit].filter(Boolean).join(" "); return n ? " # " + n : ""; };
+function toText() {
+  return state.items.map((i) => {
+    const name = (i.name || i.info?.name || "").trim();
+    if (!name && !i.pin) return "";
+    return (i.active === false ? "~ " : "") + name + (i.pin ? " @" + i.pin : "") + (i.alts || []).map((c) => " @" + c).join("") + (i.qty !== 1 ? " *" + i.qty : "") + note(i);
+  }).filter(Boolean).join("\n") + "\n";
+}
+let saveTimer = null;
+function saveListSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => api("/api/list", { text: toText() }).catch(() => {}), 500); }
+
+// ---------- settings ----------
+function saveSettings() {
+  LS.set("gc-settings", JSON.stringify({ cities: state.cities, selectedCities: state.selectedCities,
+    selectedChains: state.selectedChains, maxStores: $("#maxStores").value,
+    usePromos: $("#usePromos").checked, useClub: $("#useClub").checked, favorites: state.favorites, knownChains: state.chains.map((c) => c.key) }));
+}
+let chainsAllShown = false;
+// fruit & vegetables: drag ⠿ to put the list in the order of the shop's aisles
+document.addEventListener("pointerdown", (e) => {
+  const handle = e.target.closest("[data-drag]"); if (!handle) return;
+  e.preventDefault();
+  const el = handle.closest(".item"), box = el.parentElement;
+  el.classList.add("dragging");
+  const move = (ev) => {
+    const others = [...box.querySelectorAll(".item:not(.in-lib):not(.lib-row)")].filter((x) => x !== el);
+    const after = others.find((x) => { const r = x.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; });
+    after ? box.insertBefore(el, after) : box.insertBefore(el, others.at(-1)?.nextSibling || null);
+  };
+  const up = () => {
+    document.removeEventListener("pointermove", move); document.removeEventListener("pointercancel", up);
+    el.classList.remove("dragging");
+    // the new order of this screen's products, written back into their places in the whole list
+    const order = [...box.querySelectorAll(".item:not(.in-lib):not(.lib-row)")].map((x) => state.items[+x.dataset.i]);
+    const slots = state.items.map((it, i) => order.includes(it) ? i : -1).filter((i) => i >= 0);
+    slots.forEach((slot, k) => { state.items[slot] = order[k]; });
+    renderItems(); saveListSoon();
+  };
+  document.addEventListener("pointermove", move);  // on the page: the finger leaves the small handle right away
+  document.addEventListener("pointerup", up, { once: true }); document.addEventListener("pointercancel", up, { once: true });
+});
+// ---------- the simple page (/ima): two screens, fruit & vegetables and the supermarket ----------
+state.screen = LS.get("gc-screen") || "veg";
+const SCREENS = { veg: ["🥬 פירות וירקות", "איזה פרי או ירק?"], shop: ["🛒 סופר", "הקלידי מוצר, מותג או ברקוד…"] };
+function imaSetup() {
+  document.body.classList.add("ima"); document.title = PROFILE.title;
+  $("header h1").innerHTML = `🛒 ${esc(PROFILE.title)}<small>${esc(PROFILE.place)}</small>`;
+  $("#view-list h2").outerHTML = `<div class="ima-tabs">${Object.entries(SCREENS).map(([k, [label]]) =>
+    `<button data-screen="${k}">${label}</button>`).join("")}</div>`;
+  if (!LS.get("gc-promos")) LS.set("gc-promos", JSON.stringify({ city: PROFILE.cities[0], chain: PROFILE.chains[0] }));
+  document.querySelectorAll("[data-screen]").forEach((b) => b.onclick = () => imaScreen(b.dataset.screen));
+  imaScreen(state.screen);
+}
+function imaScreen(s) {
+  state.screen = s; LS.set("gc-screen", s); document.body.classList.toggle("ima-veg", s === "veg");
+  document.querySelectorAll("[data-screen]").forEach((b) => b.classList.toggle("on", b.dataset.screen === s));
+  $("#q").placeholder = SCREENS[s][1]; $("#q").value = ""; closeAc();
+  if (state.items.length) renderItems();
+}
+// fruit & vegetables are kept by name: look up today's price at the produce store
+async function imaPrices() {
+  const todo = state.items.filter((i) => !i.pin && i.name && i.info?.price == null);
+  await Promise.all(todo.map(async (i) => {
+    const r = (await fetchSuggest(i.name, 1, true, i.at || "shop").catch(() => []))[0];
+    if (r && !r.item_code) i.info = { name: i.name, size: r.size, weighted: true, price: r.min };
+  }));
+  if (todo.length) renderItems();
+}
+function renderChips() {
+  const cities = state.selectedCities.length > 2 ? state.selectedCities.length + " ערים" : state.selectedCities.join(", ") || "בחרי עיר";
+  $("#setSummary").textContent = `${cities} · ${state.selectedChains.length} רשתות · פיצול עד ${$("#maxStores").value}`;
+  $("#cities").innerHTML = state.cities.map((c) =>
+    `<span class="chip ${state.selectedCities.includes(c) ? "on" : ""}" data-city="${esc(c)}">${esc(c)}</span>`).join("") +
+    `<span class="chip add" id="cityAdd">+ עיר</span>`;
+  // only the chosen chains, unless "show all" or a search
+  const q = $("#chainQ").value.trim();
+  const all = chainsAllShown || q;
+  // collapsed: favourites first, then a few more of the chosen ones
+  const SHORT = 6;
+  const chosen = state.chains.filter((c) => state.selectedChains.includes(c.key))
+    .sort((a, b) => (state.favorites.includes(b.key) - state.favorites.includes(a.key)));
+  const list = q ? state.chains.filter((c) => c.name.includes(q)) : all ? state.chains : chosen.slice(0, SHORT);
+  const multi = state.favorites.length > 1;
+  $("#chains").innerHTML = list.map((c) => {
+    const n = state.favorites.indexOf(c.key);
+    return `<label class="set-r"><input type="checkbox" data-chain="${c.key}" ${state.selectedChains.includes(c.key) ? "checked" : ""}>
+      <span class="grow">${esc(c.name)}${c.needs_password ? ` <span class="muted" style="font-size:12px">· צריך סיסמה</span>` : ""}</span>
+      <button class="star ${n >= 0 ? "on" : ""}" data-fav="${c.key}" title="מועדפת: כשהמחיר שווה, הקנייה תלך אליה">${n >= 0 ? "★" + (multi ? `<small>${n + 1}</small>` : "") : "☆"}</button></label>`;
+  }).join("") || `<div class="set-r muted" style="cursor:default">${q ? "לא נמצאה רשת" : "לא נבחרו רשתות"}</div>`;
+  $("#chainsMore").textContent = all ? "צמצום ▴"
+    : `${chosen.length > SHORT ? `עוד ${chosen.length - SHORT} נבחרות · ` : ""}${state.selectedChains.length} מתוך ${state.chains.length} · הצג הכול ▾`;
+  $("#chainsMore").hidden = !!q;
+  $("#chainBulk").hidden = !all;
+  $("#maxSeg").innerHTML = [1, 2, 3, 4, 5, 6].map((n) => `<button data-n="${n}" class="${+$("#maxStores").value === n ? "on" : ""}">${n}</button>`).join("");
+}
+const toggle = (arr, v) => arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
+$("#cities").onclick = (e) => {
+  if (e.target.closest("#cityAdd")) { $("#cityAddRow").hidden = !$("#cityAddRow").hidden; if (!$("#cityAddRow").hidden) $("#newCity").focus(); return; }
+  const c = e.target.closest("[data-city]")?.dataset.city; if (!c) return;
+  state.selectedCities = toggle(state.selectedCities, c); renderChips(); saveSettings(); refreshCoverage(); resetWatch(); };
+const chainsChanged = () => { renderChips(); saveSettings(); refreshCoverage(); resetWatch(); };
+$("#chains").onclick = (e) => {
+  const f = e.target.closest("[data-fav]")?.dataset.fav;
+  if (f) {
+    e.preventDefault();
+    state.favorites = toggle(state.favorites, f);
+    if (state.favorites.includes(f) && !state.selectedChains.includes(f)) { state.selectedChains.push(f); chainsChanged(); return; }
+    renderChips(); saveSettings(); return;
+  }
+};
+$("#chains").onchange = (e) => { const c = e.target.dataset.chain; if (!c) return;
+  state.selectedChains = toggle(state.selectedChains, c); chainsChanged(); };
+$("#chainsMore").onclick = () => { chainsAllShown = !chainsAllShown; renderChips(); };
+$("#chainQ").oninput = renderChips;
+$("#maxSeg").onclick = (e) => { const n = e.target.closest("[data-n]")?.dataset.n; if (!n) return;
+  $("#maxStores").value = n; renderChips(); saveSettings(); };
+$("#chainsAll").onclick = () => { state.selectedChains = state.chains.filter((c) => !c.needs_password).map((c) => c.key); chainsChanged(); };
+$("#chainsNone").onclick = () => { state.selectedChains = []; chainsChanged(); };
+$("#addCity").onclick = () => {
+  const c = $("#newCity").value.trim(); if (!c) return;
+  if (!state.cities.includes(c)) state.cities.push(c);
+  if (!state.selectedCities.includes(c)) state.selectedCities.push(c);
+  $("#newCity").value = ""; $("#cityAddRow").hidden = true; renderChips(); saveSettings(); refreshCoverage();
+};
+$("#maxStores").onchange = saveSettings;
+$("#usePromos").onchange = $("#useClub").onchange = saveSettings;
+const area = () => PROFILE ? { cities: PROFILE.cities, chains: PROFILE.chains } : { cities: state.selectedCities, chains: state.selectedChains };
+const resetWatch = () => { state.watch = {}; state.watchAt = Date.now(); };
+// the server refreshes prices and deals daily: a page left open picks up the new deals when she comes back to it
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && state.watchAt && Date.now() - state.watchAt > 3 * 3600e3) { resetWatch(); renderItems(); }
+});
+
+async function refreshCoverage() {
+  if (!state.selectedCities.length) { $("#coverage").textContent = "לא נבחרה עיר"; return; }
+  try {
+    const stores = await api("/api/coverage", area());
+    const withPrices = stores.filter((s) => s.fetched_at);
+    const oldest = withPrices.map((s) => s.fetched_at).sort()[0];
+    $("#coverage").textContent = withPrices.length
+      ? `${withPrices.length} סניפים עם מחירים · עודכן ${oldest.replace("T", " ").slice(0, 16)}`
+      : (stores.length ? `${stores.length} סניפים · צריך לעדכן מחירים` : "אין מידע · צריך לעדכן מחירים");
+  } catch (e) { $("#coverage").textContent = e.message; }
+}
+
+let pollTimer = null;
+$("#updateBtn").onclick = async () => {
+  try { await api("/api/update", { ...area(), force: false }); $("#logBox").hidden = false; $("#logBox").open = true; pollUpdate(); }
+  catch (e) { toast(e.message); }
+};
+async function pollUpdate() {
+  clearTimeout(pollTimer);
+  const s = await api("/api/update/status");
+  $("#log").textContent = s.lines.join("\n"); $("#log").scrollTop = $("#log").scrollHeight;
+  $("#updateBtn").disabled = s.running; $("#updateBtn").textContent = s.running ? "מעדכן…" : "עדכון";
+  if (s.running) pollTimer = setTimeout(pollUpdate, 1000); else { refreshCoverage(); resetWatch(); renderItems(); }
+}
+
+// ---------- suggestions ----------
+function optHtml(r, i) {
+  return `<div class="opt" data-i="${i}">
+    ${thumb(r.item_code, r.weighted, "", r.name)}
+    <div class="grow"><div class="t">${esc(r.name)}</div>
+      <div class="m">${metaTags(r.brand, r.size)}${PROFILE ? "" : `${r.weighted ? "יושווה לפי שם בכל רשת · " : ""}${r.chains.length} רשתות · ${r.stores} סניפים`}</div>
+      ${r.deal ? dealTags({ ...r.deal, tags: [r.deal.price, r.deal.chain, ...r.deal.tags.slice(1)] }) : ""}</div>
+    <div class="p">${range(r.min, r.max)}</div></div>`;
+}
+async function fetchSuggest(q, limit = 8, exact = false, screen = state.screen) {
+  return api("/api/suggest", { ...area(), q, limit, exact, ...(PROFILE ? { screen } : {}) });
+}
+
+// main search box with autocomplete
+let acResults = [], acActive = -1, acTimer = null, acSeq = 0;
+function closeAc() { $("#acList").hidden = true; acActive = -1; }
+function renderAc() {
+  const list = $("#acList");
+  if (!acResults.length) { list.innerHTML = `<div class="opt muted">לא נמצא באזור. Enter יוסיף כטקסט חופשי.</div>`; list.hidden = false; return; }
+  list.innerHTML = acResults.map(optHtml).join(""); list.hidden = false;
+  list.querySelectorAll(".opt").forEach((el) => el.classList.toggle("active", +el.dataset.i === acActive));
+}
+$("#q").addEventListener("input", () => {
+  clearTimeout(acTimer);
+  const q = $("#q").value.trim();
+  if (q.length < 2) { closeAc(); return; }
+  acTimer = setTimeout(async () => {
+    const seq = ++acSeq;
+    try { const r = await fetchSuggest(q, PROFILE ? 40 : 8); if (seq !== acSeq) return; acResults = r; acActive = -1; renderAc(); }
+    catch (e) { toast(e.message); }
+  }, 180);
+});
+$("#q").addEventListener("keydown", async (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (!acResults.length) return;
+    e.preventDefault();
+    acActive = (acActive + (e.key === "ArrowDown" ? 1 : -1) + acResults.length) % acResults.length; renderAc();
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    const q = $("#q").value.trim();
+    if (acActive >= 0 && acResults[acActive]) addSuggestion(acResults[acActive]);
+    else if (/^\d{6,}$/.test(q)) addBarcode(q);
+    else if (q) { addItem({ name: q, qty: 1, pin: "", info: null }); }
+    $("#q").value = ""; closeAc();
+  } else if (e.key === "Escape") closeAc();
+});
+$("#acList").addEventListener("mousedown", (e) => {
+  const el = e.target.closest(".opt[data-i]"); if (!el) return;
+  e.preventDefault(); addSuggestion(acResults[+el.dataset.i]); $("#q").value = ""; closeAc();
+});
+document.addEventListener("click", (e) => { if (!e.target.closest(".ac")) closeAc(); });
+
+function addSuggestion(r) {
+  if (!r.item_code) addItem({ name: r.name, qty: 1, pin: "", info: { name: r.name, size: r.size, weighted: true, price: r.min } });
+  else addItem({ name: r.name, qty: 1, pin: r.item_code, info: r });
+}
+function addItem(it) {
+  // already in "my products"? bring it back to this trip instead of adding a duplicate
+  const same = it.pin && state.items.find((x) => x.pin === it.pin);
+  if (same) { same.active = true; state.items.splice(state.items.indexOf(same), 1); state.items.unshift(same); }
+  else { it.active = true; if (PROFILE) it.at = it.at || state.screen; state.items.unshift(it); }
+  renderItems(); saveListSoon(); toast(`נוסף לקנייה: ${it.info?.name || it.name}`);
+}
+async function addBarcode(code) {
+  code = code.replace(/^0+/, "");
+  try {
+    const r = await fetchSuggest(code, 1);
+    if (r.length) addSuggestion(r[0]);
+    else { addItem({ name: "", qty: 1, pin: code, info: null }); toast(`ברקוד ${code} לא נמצא בסניפים באזור`); }
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- barcode from photo ----------
+$("#scanBtn").onclick = () => startScanner();
+
+// ---------- live barcode scanner ----------
+const scan = { stream: null, reader: null, timer: null, last: "", lastAt: 0, busy: false };
+async function startScanner() {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    toast("סריקה חיה דורשת חיבור מאובטח (https) – פותח צילום תמונה במקום");
+    $("#scanFile").click(); return;
+  }
+  $("#scanner").hidden = false; $("#scanMsg").textContent = "כווני את הברקוד למסגרת";
+  const video = $("#scanVideo");
+  try {
+    let detector = null;
+    if ("BarcodeDetector" in window) {
+      const formats = (await BarcodeDetector.getSupportedFormats())
+        .filter((f) => ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"].includes(f));
+      if (formats.length) detector = new BarcodeDetector({ formats });
+    }
+    const constraints = { video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
+    if (detector) {
+      scan.stream = await navigator.mediaDevices.getUserMedia(constraints);
+      video.srcObject = scan.stream; await video.play();
+      const tick = async () => {
+        if (!scan.stream) return;
+        try { const f = await detector.detect(video); if (f.length) onScanned(f[0].rawValue); } catch (_) {}
+        scan.timer = setTimeout(tick, 120);
+      };
+      tick();
+    } else {
+      await loadZxing();
+      const hints = new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8,
+        ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E, ZXing.BarcodeFormat.CODE_128]]]);
+      scan.reader = new ZXing.BrowserMultiFormatReader(hints, 150);
+      await scan.reader.decodeFromConstraints(constraints, video, (res) => { if (res) onScanned(res.getText()); });
+    }
+  } catch (err) {
+    stopScanner();
+    toast(err.name === "NotAllowedError" ? "אין הרשאה למצלמה" : "המצלמה לא זמינה: " + err.message);
+  }
+}
+function stopScanner() {
+  clearTimeout(scan.timer);
+  scan.stream?.getTracks().forEach((t) => t.stop()); scan.stream = null;
+  try { scan.reader?.reset(); } catch (_) {} scan.reader = null;
+  $("#scanVideo").srcObject = null; $("#scanner").hidden = true;
+}
+async function onScanned(code) {
+  code = String(code).replace(/\D/g, "");
+  const now = Date.now();
+  if (!code || code.length < 8 || scan.busy || (code === scan.last && now - scan.lastAt < 3000)) return;
+  scan.last = code; scan.lastAt = now; scan.busy = true;
+  navigator.vibrate?.(80);
+  $("#scanFrame").classList.add("hit"); setTimeout(() => $("#scanFrame").classList.remove("hit"), 400);
+  try {
+    const r = await fetchSuggest(code, 1);
+    if (r.length) { addSuggestion(r[0]); $("#scanMsg").textContent = "✓ " + r[0].name + " · אפשר לסרוק עוד"; }
+    else { addItem({ name: "", qty: 1, pin: code, info: null }); $("#scanMsg").textContent = `ברקוד ${code} לא נמצא באזור (נוסף בכל זאת)`; }
+  } catch (e) { $("#scanMsg").textContent = e.message; }
+  finally { scan.busy = false; }
+}
+$("#scanClose").onclick = stopScanner;
+$("#scanFile").onchange = async (e) => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  toast("מפענח ברקוד…");
+  try {
+    const code = await decodeBarcode(file);
+    if (!code) { toast("לא זוהה ברקוד. נסי לצלם קרוב ובאור טוב."); return; }
+    await addBarcode(code);
+  } catch (err) { toast("שגיאה בפענוח: " + err.message); }
+};
+async function decodeBarcode(file) {
+  const formats = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"];
+  if ("BarcodeDetector" in window) {
+    try {
+      const supported = await BarcodeDetector.getSupportedFormats();
+      const det = new BarcodeDetector({ formats: formats.filter((f) => supported.includes(f)) });
+      const found = await det.detect(await createImageBitmap(file));
+      if (found.length) return found[0].rawValue;
+    } catch (_) { /* fall through to ZXing */ }
+  }
+  await loadZxing();
+  const url = URL.createObjectURL(file);
+  try {
+    const hints = new Map([[ZXing.DecodeHintType.TRY_HARDER, true]]);
+    const res = await new ZXing.BrowserMultiFormatReader(hints).decodeFromImageUrl(url);
+    return res.getText();
+  } catch (_) { return null; }
+  finally { URL.revokeObjectURL(url); }
+}
+function loadZxing() {
+  if (window.ZXing) return Promise.resolve();
+  return new Promise((ok, fail) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";
+    s.onload = ok; s.onerror = () => fail(new Error("טעינת מפענח הברקוד נכשלה (צריך חיבור לאינטרנט)"));
+    document.head.appendChild(s);
+  });
+}
+
+// ---------- list rendering ----------
+function renderItems() {
+  if (!state.items.length) { $("#items").innerHTML = `<div class="muted" style="padding:10px 2px">הרשימה ריקה. התחילי להקליד למעלה.</div>`; return; }
+  const idx = state.items.map((it, i) => i).filter((i) => !PROFILE || (state.items[i].at || "shop") === state.screen);
+  const now = idx.filter((i) => state.items[i].active !== false);
+  const lib = idx.filter((i) => state.items[i].active === false);
+  const libQ = (state.libFilter || "").trim();
+  // products just added with + stay visible here (with ✓) until the list is reopened
+  const libShown = [...lib, ...now.filter((i) => state.added.has(state.items[i].pin || state.items[i].name))]
+    .filter((i) => !libQ || (state.items[i].info?.name || state.items[i].name || "").includes(libQ));
+  $("#items").innerHTML = `
+    <div class="group-h"><b>🛒 לקנייה הקרובה (${now.length})</b>
+      ${now.length ? `<button data-a="allToLib" class="link">סיימתי – הכול חוזר למאגר</button>` : ""}</div>
+    ${now.length ? groupedHtml(now) : `<div class="muted" style="padding:6px 2px">אין מוצרים לקנייה. הוסיפי מהמאגר עם ➕ או חפשי למעלה.</div>`}
+    ${PROFILE && now.length && state.screen !== "veg" ? imaTotalHtml(now) : ""}
+    <div class="group-h lib"><b>📦 המאגר שלי (${lib.length})</b>
+      <button data-a="toggleLib" class="link">${state.libOpen ? "הסתר" : "הצג"}</button></div>
+    ${state.libOpen ? `${lib.length > 6 ? `<input type="search" data-libq placeholder="חיפוש במאגר…" value="${esc(libQ)}" style="margin-bottom:8px">` : ""}
+      ${groupedHtml(libShown, libHtml) || `<div class="muted" style="padding:6px 2px">${lib.length ? "לא נמצא במאגר." : "מוצרים שתעבירי למאגר יישמרו כאן למעקב."}</div>`}` : ""}`;
+  renderDealBanner();
+  refreshWatch();
+}
+// the price at her store (one store per screen): from the watch list, or kept when a produce item was picked
+// fruit & vegetables: by unit or by bag (no kilos; a unit or a bag of something priced per kilo has no total)
+const UNITS = { unit: "יח׳", bag: "שקית" };
+const unitOf = (it) => it.unit in UNITS ? it.unit : "unit";
+const isVeg = (it) => PROFILE && (it.at || "shop") === "veg";
+const lineTotal = (it) => priceOf(it) == null || (it.info?.weighted && isVeg(it)) ? null : priceOf(it) * it.qty;
+const priceOf = (it) => (it.pin ? state.watch[it.pin]?.min : null) ?? it.info?.price ?? null;
+function imaTotalHtml(now) {
+  const its = now.map((i) => state.items[i]), known = its.filter((it) => lineTotal(it) != null);
+  const sum = known.reduce((a, it) => a + lineTotal(it), 0);
+  return `<div class="ima-total"><span>בערך${known.length < its.length ? ` <small>(בלי ${its.length - known.length} מוצרים ביחידות או בשקיות)</small>` : ""}</span><b>${money(sum)}</b></div>`;
+}
+function itemHtml(i) {
+  const it = state.items[i];
+  const info = it.info || {};
+  const title = info.name || it.name || (it.pin ? "ברקוד " + it.pin : "");
+  const key = it.pin || it.name;
+  const size = it.pin ? (info.size || (info.name ? "" : "ברקוד " + it.pin))
+    : info.weighted ? (PROFILE ? "" : "לפי ק״ג · יושווה לפי שם") : "טקסט חופשי – לחצי 🔄 תחליפים לבחירת מוצר מדויק";
+  const active = it.active !== false;
+  const w = it.pin && state.watch[it.pin];
+  const deal = w?.deal ? `<span class="dl">🏷️ ${dealLabel(w.deal)} · ב${esc(w.deal.chain)}${w.deal.until ? " · עד " + esc(w.deal.until.slice(0, 5)) : ""}</span>` : "";
+  const open = state.open.has(key);
+  return `<div class="item ${active ? "" : "in-lib"}" data-i="${i}">
+    <div class="top">
+      ${PROFILE && active && state.screen === "veg" ? `<span class="drag" data-drag aria-label="גרירה לשינוי הסדר" title="גרירה לשינוי הסדר">⠿</span>` : ""}
+      ${active ? `<input type="checkbox" class="check" data-a="bought" title="נקנה – להעביר למאגר">` : ""}
+      ${thumb(it.pin, info.weighted, "lg", title)}
+      <div class="grow">
+        <div class="nm">${esc(title)}</div>
+        ${size ? `<div class="sz">${esc(size)}</div>` : ""}
+        ${deal}${it.alts?.length ? `<span class="tag alt">🔄 + ${it.alts.length} תחליפים</span>` : ""}
+        ${!active && w ? `<div class="sz">${range(w.min, w.max)}</div>` : ""}
+        ${PROFILE && active && priceOf(it) != null ? `<div class="ima-price">${money(priceOf(it))}${info.weighted ? " לק״ג" : ""}${it.qty !== 1 && lineTotal(it) != null ? ` · סה״כ ${money(lineTotal(it))}` : ""}</div>` : ""}
+      </div>
+      <label class="cat-mini" title="שינוי קטגוריה">${(CATS.find(([k]) => k === catOf(it)) || CATS[CATS.length - 1])[1]}<small>▾</small>
+        <select data-cat aria-label="שינוי קטגוריה">${CATS.map(([k, icon, label]) =>
+          `<option value="${k}" ${catOf(it) === k ? "selected" : ""}>${icon} ${label}</option>`).join("")}</select></label>
+    </div>
+    <div class="bot">
+      ${active ? `<div class="qty"><button data-a="plus" aria-label="עוד אחד">+</button><span>${it.qty}</span><button data-a="minus" aria-label="אחד פחות">−</button></div>
+                  ${PROFILE && (it.at || "shop") === "veg" ? `<select class="unit-sel" data-unit aria-label="יחידת מידה">${Object.entries(UNITS).map(([k, l]) =>
+                    `<option value="${k}" ${unitOf(it) === k ? "selected" : ""}>${l}</option>`).join("")}</select>` : ""}`
+               : `<button data-a="toNow" class="primary" style="padding:7px 14px">➕ לקנייה</button>`}
+      <button data-a="more" class="more">פעולות ${open ? "▴" : "▾"}</button>
+    </div>
+    ${open ? drawerHtml(it, active) : ""}
+    <div class="results" data-results hidden></div>
+    <div class="results" data-alts hidden></div>
+    <div class="results" data-cmp hidden></div>
+  </div>`;
+}
+function drawerHtml(it, active) {
+  return `<div class="drawer">
+      ${it.pin ? `<div class="cmp-mini" data-cmpmini>${cmpMini(it)}</div>` : ""}
+      <div class="acts">
+        ${it.pin ? `<button data-a="cmp"><b>📊</b>השוואת מחירים</button>` : ""}
+        <button data-a="alts"><b>🔄</b>תחליפים${it.alts?.length ? ` (${it.alts.length})` : ""}</button>
+        ${active ? `<button data-a="toLib"><b>📦</b>העבר למאגר</button>` : `<button data-a="toNow"><b>🛒</b>לקנייה</button>`}
+        <button data-a="del" class="danger"><b>🗑️</b>מחיקה</button>
+      </div></div>`;
+}
+// "my products": a compact row with a small round + that moves it to the next shopping trip
+function libHtml(i) {
+  const it = state.items[i], info = it.info || {}, key = it.pin || it.name;
+  const title = info.name || it.name || (it.pin ? "ברקוד " + it.pin : "");
+  const w = it.pin && state.watch[it.pin];
+  const added = it.active !== false;
+  const sub = [info.size ? esc(info.size) : "", w ? `<span dir="ltr">${range(w.min, w.max)}</span>` : ""].filter(Boolean).join(" · ");
+  return `<div class="item lib-row ${added ? "added" : ""}" data-i="${i}">
+    <div class="top">
+      ${thumb(it.pin, info.weighted, "md", title)}
+      <div class="grow"><div class="nm">${esc(title)}</div>${sub ? `<div class="sz">${sub}</div>` : ""}
+        ${w?.deal ? `<span class="dl">🏷️ ${dealLabel(w.deal)} · ב${esc(w.deal.chain)}</span>` : ""}</div>
+      <button data-a="more" class="dots" aria-label="פעולות" title="פעולות">⋮</button>
+      ${added ? `<button data-a="undoAdd" class="plus on" aria-label="בטל הוספה" title="נוסף לקנייה – לחצי לביטול">✓</button>`
+              : `<button data-a="addNow" class="plus" aria-label="הוסף לקנייה" title="הוסף לקנייה">+</button>`}
+    </div>
+    ${state.open.has(key) ? drawerHtml(it, added) : ""}
+    <div class="results" data-alts hidden></div>
+    <div class="results" data-cmp hidden></div>
+  </div>`;
+}
+// the two cheapest chains, shown when a row's actions are opened
+function cmpMini(it) {
+  const rows = state.cmpCache[it.pin + "|" + it.qty];
+  if (rows === undefined) {
+    state.cmpCache[it.pin + "|" + it.qty] = null;
+    api("/api/compare", { ...area(), codes: [it.pin, ...(it.alts || [])], qty: it.qty, club: $("#useClub").checked })
+      .then((r) => { state.cmpCache[it.pin + "|" + it.qty] = r; renderItems(); })
+      .catch(() => { state.cmpCache[it.pin + "|" + it.qty] = []; });
+  }
+  if (!rows) return `<div class="muted" style="font-size:12px">בודק מחירים…</div>`;
+  if (!rows.length) return `<div class="muted" style="font-size:12px">לא נמצא באזור</div>`;
+  const low = rows[0].cost, same = rows.filter((r) => r.cost <= low + 0.005);
+  const next = rows.find((r) => r.cost > low + 0.005);
+  return `<div class="pr"><span>${esc(same.slice(0, 3).map((r) => r.chain).join(" · "))}</span><b>${money(low)}</b></div>` +
+    (next ? `<div class="pr muted"><span>${esc(next.chain)}</span><span>${money(next.cost)}</span></div>` : "") +
+    (it.qty !== 1 ? `<div class="muted" style="font-size:11px">מחיר ל-${it.qty} יח׳, כולל מבצעים</div>` : "");
+}
+// all chains in the area for one product, cheapest first (deals included, for the quantity on the list)
+async function openCompare(el, it) {
+  const box = el.querySelector("[data-cmp]");
+  if (!box.hidden) { box.hidden = true; return; }
+  box.hidden = false; el._cmpAll = false;
+  box.innerHTML = `<div class="muted" style="padding:6px">משווה מחירים…</div>`;
+  el._cmp = await api("/api/compare", { ...area(), codes: [it.pin, ...(it.alts || [])], qty: it.qty, club: $("#useClub").checked })
+    .catch((e) => { box.innerHTML = `<div class="muted">${esc(e.message)}</div>`; return null; });
+  if (el._cmp) renderCompare(el, it);
+}
+function renderCompare(el, it) {
+  const box = el.querySelector("[data-cmp]"), rows = el._cmp;
+  if (!rows.length) { box.innerHTML = `<div class="muted" style="padding:6px">לא נמצא באף רשת באזור.</div>`; return; }
+  const shown = el._cmpAll ? rows : rows.slice(0, 5), low = rows[0].cost;
+  box.innerHTML = `<div class="muted" style="font-size:12px;padding:4px 2px">${it.qty !== 1 ? `מחיר ל-${it.qty} יח׳ · ` : ""}הסניף הזול של כל רשת בערים שבחרת, כולל מבצעים</div>` +
+    shown.map((r, i) => `<div class="line" style="padding:6px 0">
+      <div class="num" style="width:20px">${i + 1}</div>
+      <div class="what"><div class="a">${esc(r.chain)}${r.selected ? "" : ` <span class="muted" style="font-size:11px">(לא בין הרשתות שבחרת)</span>`}</div>
+        <div class="b">${esc(r.store)}${r.address && r.address !== r.store && r.address !== "unknown" ? " · " + esc(r.address) : ""}</div>
+        ${r.deal ? `<span class="deal chip-1">🏷️ ${esc(r.deal.price)}${r.deal.until ? " · עד " + esc(r.deal.until.slice(0, 5)) : ""}</span>` : ""}</div>
+      <div class="num">${r.deal ? `<span class="was">${money(r.shelf * it.qty)}</span>` : ""}${money(r.cost)}
+        ${r.cost > low + 0.005 ? `<div class="muted" style="font-size:11px;font-weight:400">+${money(r.cost - low)}</div>` : `<div style="font-size:11px;color:var(--good)">הכי זול</div>`}</div></div>`).join("") +
+    (!el._cmpAll && rows.length > 5 ? `<button data-a="cmpAll" class="link" style="margin-top:4px">הצג את כל ${rows.length} הרשתות</button>` : "");
+}
+
+// ---------- banner: products from the list / library that are on a deal she hasn't seen yet ----------
+const dealKey = (code, d) => [code, d.price, d.chain, d.until].join("|");
+const seenDeals = () => new Set(JSON.parse(LS.get("gc-seen-deals") || "[]"));
+let bannerOpen = false;
+function bannerDeals() {
+  const seen = seenDeals();
+  return state.items.map((it, i) => ({ it, i, d: it.pin && state.watch[it.pin]?.deal }))
+    .filter(({ it, d }) => d && !seen.has(dealKey(it.pin, d)))
+    .sort((a, b) => (a.it.active !== false) - (b.it.active !== false));  // library first: those can be added
+}
+function renderDealBanner() {
+  const list = bannerDeals();
+  if (!list.length) { $("#dealBanner").innerHTML = ""; return; }
+  $("#dealBanner").innerHTML = `<div class="deal-banner">
+    <div class="db-h"><button class="db-open" data-db="toggle">🏷️ ${list.length === 1 ? "מוצר אחד שלך" : list.length + " מוצרים שלך"} במבצע ${bannerOpen ? "▴" : "›"}</button>
+      <button class="db-x" data-db="dismiss" title="ראיתי – להסתיר עד שיהיה מבצע חדש">✕</button></div>
+    ${bannerOpen ? list.map(({ it, i, d }) => `<div class="db-row">
+      ${thumb(it.pin, false, "sm")}
+      <div class="grow"><div>${esc(it.info?.name || it.name)}</div>
+        <span class="dl">${dealLabel(d)} · ב${esc(d.chain)}${d.until ? " · עד " + esc(d.until.slice(0, 5)) : ""}</span></div>
+      ${it.active === false ? `<button class="plus" data-db-add="${i}" title="הוספה לקנייה הקרובה">+</button>`
+        : `<span class="muted" style="font-size:12px;flex:none">ברשימה</span>`}</div>`).join("") : ""}
+  </div>`;
+}
+$("#dealBanner").onclick = (e) => {
+  const a = e.target.closest("[data-db]")?.dataset.db, add = e.target.closest("[data-db-add]");
+  if (a === "toggle") { bannerOpen = !bannerOpen; renderDealBanner(); }
+  if (a === "dismiss") {
+    // remember only deals that still run, so the stored list doesn't grow forever
+    const now = state.items.filter((it) => it.pin && state.watch[it.pin]?.deal).map((it) => dealKey(it.pin, state.watch[it.pin].deal));
+    LS.set("gc-seen-deals", JSON.stringify(now)); bannerOpen = false; renderDealBanner();
+  }
+  if (add) {
+    const it = state.items[+add.dataset.dbAdd]; it.active = true; state.added.add(it.pin || it.name);
+    renderItems(); saveListSoon(); toast("נוסף לקנייה הקרובה");
+  }
+};
+
+// prices + current deals for products in "my products" (tracking)
+let watchTimer = null;
+function refreshWatch() {
+  // the library too: the deals banner covers everything she keeps
+  const codes = state.items.filter((i) => i.pin && !(i.pin in state.watch)).map((i) => i.pin);
+  if (!codes.length) return;
+  clearTimeout(watchTimer);
+  watchTimer = setTimeout(async () => {
+    try {
+      const w = await api("/api/watch", { ...area(), codes });
+      codes.forEach((c) => { state.watch[c] = w[c] || null; });
+      state.watchAt ||= Date.now();
+      renderItems();
+    } catch (_) {}
+  }, 200);
+}
+$("#items").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-a]");
+  if (b?.dataset.a === "toggleLib") { state.libOpen = !state.libOpen; LS.set("gc-libOpen", state.libOpen ? "1" : ""); renderItems(); }
+  if (b?.dataset.a === "allToLib" && confirm("להעביר את כל המוצרים מהקנייה הקרובה למאגר?")) {
+    state.items.forEach((i) => { if (!PROFILE || (i.at || "shop") === state.screen) i.active = false; }); renderItems(); saveListSoon(); toast("הכול הועבר למאגר");
+  }
+});
+$("#items").addEventListener("change", (e) => {
+  if (e.target.matches("[data-unit]")) {
+    const it = state.items[+e.target.closest(".item").dataset.i];
+    it.unit = e.target.value;
+    renderItems(); saveListSoon(); return;
+  }
+  if (!e.target.matches("[data-cat]")) return;
+  const it = state.items[+e.target.closest(".item").dataset.i];
+  const auto = categorize(it.info?.name || it.name, it.info?.weighted);
+  it.cat = e.target.value === auto ? "" : e.target.value;  // only store a real override
+  renderItems(); saveListSoon(); toast("הקטגוריה עודכנה");
+});
+$("#items").addEventListener("input", (e) => {
+  if (!e.target.matches("[data-libq]")) return;
+  state.libFilter = e.target.value; const pos = e.target.selectionStart;
+  renderItems(); const q = $("[data-libq]"); q.focus(); q.setSelectionRange(pos, pos);
+});
+$("#items").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-a]"); const optEl = e.target.closest(".opt[data-i]");
+  const el = e.target.closest(".item"); if (!el) return;
+  const it = state.items[+el.dataset.i];
+  if (e.target.closest("[data-alts]")) { altsClick(e, el, it); return; }
+  if (optEl && el._results) {
+    const r = el._results[+optEl.dataset.i];
+    if (r.item_code) { it.pin = r.item_code; it.info = r; it.name = r.name; }
+    else { it.pin = ""; it.name = r.name; it.info = { name: r.name, size: r.size, weighted: true }; }
+    renderItems(); saveListSoon(); return;
+  }
+  if (!btn) return;
+  if (btn.dataset.a === "bought") {  // ticked in the store: goes back to "my products", with undo
+    const i = +el.dataset.i;
+    el.style.transition = "opacity .25s"; el.style.opacity = ".3";
+    setTimeout(() => {
+      it.active = false; renderItems(); saveListSoon();
+      showUndo(`✓ ${it.info?.name || it.name}`, () => { it.active = true; state.items.splice(state.items.indexOf(it), 1); state.items.splice(i, 0, it); renderItems(); saveListSoon(); });
+    }, 250);
+    return;
+  }
+  if (btn.dataset.a === "addNow" || btn.dataset.a === "undoAdd") {
+    const k = it.pin || it.name;
+    it.active = btn.dataset.a === "addNow";
+    it.active ? state.added.add(k) : state.added.delete(k);
+    renderItems(); saveListSoon(); toast(it.active ? "נוסף לקנייה הקרובה" : "חזר למאגר"); return;
+  }
+  if (btn.dataset.a === "toLib" || btn.dataset.a === "toNow") {
+    it.active = btn.dataset.a === "toNow";
+    if (it.active) { state.items.splice(+el.dataset.i, 1); state.items.unshift(it); }
+    renderItems(); saveListSoon(); toast(it.active ? "נוסף לקנייה הקרובה" : "הועבר למאגר"); return;
+  }
+  const step = it.info?.weighted && !isVeg(it) ? 0.5 : 1;
+  if (btn.dataset.a === "plus") it.qty = +(it.qty + step).toFixed(2);
+  if (btn.dataset.a === "minus") it.qty = Math.max(step, +(it.qty - step).toFixed(2));
+  if (btn.dataset.a === "del") state.items.splice(+el.dataset.i, 1);
+  if (["plus", "minus", "del"].includes(btn.dataset.a)) { renderItems(); saveListSoon(); return; }
+  if (btn.dataset.a === "alts") { openAlts(el, it); return; }
+  if (btn.dataset.a === "cmp") { openCompare(el, it); return; }
+  if (btn.dataset.a === "more") {
+    const k = it.pin || it.name;
+    state.open.has(k) ? state.open.delete(k) : state.open.add(k);
+    renderItems(); return;
+  }
+  if (btn.dataset.a === "cmpAll") { el._cmpAll = true; renderCompare(el, it); return; }
+  if (btn.dataset.a === "search") {
+    const box = el.querySelector("[data-results]");
+    if (!box.hidden) { box.hidden = true; return; }
+    box.hidden = false; box.innerHTML = `<div class="muted" style="padding:6px">מחפש…</div>`;
+    try {
+      const q = it.name || it.info?.name || it.pin;
+      el._results = await fetchSuggest(q, 12);
+      box.innerHTML = el._results.length ? el._results.map(optHtml).join("") : `<div class="muted" style="padding:6px">לא נמצא באזור.</div>`;
+    } catch (err) { box.innerHTML = `<div class="muted">${esc(err.message)}</div>`; }
+  }
+});
+
+// ---------- categories (keywords in the product name; the price files have no category field) ----------
+// CATS (display order = a walk through the store) and CAT_RULES come from the server (categories.py)
+let CATS = [], CAT_RULES = [];
+function categorize(name, weighted) {
+  const n = " " + (name || "").toLowerCase().replace(/["'`״׳]/g, (c) => (c === "'" ? "'" : "")).replace(/[-–,()]/g, " ").replace(/\s+/g, " ") + " ";
+  for (const [cat, words] of CAT_RULES) {
+    // a keyword matches at a word start, also after a Hebrew prefix letter (ו/ה/ב/ל/מ/ש)
+    if (words.some((w) => n.includes(" " + w) || [..."והבלמש"].some((p) => n.includes(" " + p + w)))) {
+      if (cat === "frozen_packed") return weighted ? "produce" : "frozen";  // packed green beans = frozen; by kg = fresh
+      return cat;
+    }
+  }
+  return weighted ? "produce" : "other";
+}
+// main page: fruit & vegetables last (bought on the side, not part of the store walk)
+const catOrder = () => PROFILE ? CATS : [...CATS.filter(([k]) => k !== "produce"), ...CATS.filter(([k]) => k === "produce")];
+const catOf = (it) => it.cat || categorize(it.info?.name || it.name, it.info?.weighted);
+function groupedHtml(indices, row = itemHtml) {
+  if (PROFILE && state.screen === "veg") return indices.map(row).join("");  // fruit & vegetables: one plain list
+  const by = {};
+  indices.forEach((i) => (by[catOf(state.items[i])] ||= []).push(i));
+  return catOrder().filter(([k]) => by[k]).map(([k, icon, label]) =>
+    `<div class="cat-h">${icon} ${label} <span class="muted">(${by[k].length})</span></div>${by[k].map(row).join("")}`).join("");
+}
+
+// ---------- substitutes: any of several products counts ("any chopped chili garlic") ----------
+const coreQuery = (it) => (it.info?.name || it.name || "").split(/\s+/).filter((w) => !/\d/.test(w)).slice(0, 2).join(" ");
+async function openAlts(el, it, q) {
+  const box = el.querySelector("[data-alts]");
+  if (!box.hidden && q === undefined) { box.hidden = true; return; }
+  const auto = q === undefined;
+  q = q ?? coreQuery(it);
+  box.hidden = false;
+  box.innerHTML = `<div class="muted" style="padding:6px 2px">סמני את כל המוצרים שמתאימים לך. בכל סופר יילקח הזול מביניהם – ואם אחד מהם לא נמכר שם, יילקח מה שיש.</div>
+    <div class="row" style="margin-bottom:4px"><input type="search" data-altq class="grow" value="${esc(q)}" placeholder="חיפוש תחליפים…"><button data-altgo>חפש</button></div>
+    <div data-altlist><div class="muted" style="padding:6px">מחפש…</div></div>
+    <div class="row" style="justify-content:flex-end;margin-top:6px"><button data-altsave class="primary" style="padding:6px 14px">שמירה</button></div>`;
+  try {
+    let res = [];
+    if (auto) {
+      // search by the product type, not the brand ("גינגר כתוש קפוא"), widening until there are options
+      const qs = await api("/api/alt_query", { code: it.pin || "", name: it.info?.name || it.name || "" }).catch(() => []);
+      for (const cand of [...qs, q]) {
+        res = (await fetchSuggest(cand, 25, true)).filter((r) => r.item_code);
+        q = cand;
+        if (res.filter((r) => r.item_code !== it.pin).length >= 2) break;
+      }
+      box.querySelector("[data-altq]").value = q;
+    } else res = (await fetchSuggest(q, 25)).filter((r) => r.item_code);
+    const chosen = new Set([it.pin, ...(it.alts || [])]);
+    // keep already chosen products visible even if the new search doesn't return them
+    const missing = [...chosen].filter((c) => !res.some((r) => r.item_code === c));
+    const extra = missing.length ? Object.values(await api("/api/products", { codes: missing }).catch(() => ({}))) : [];
+    el._alts = [...extra.map((p) => ({ ...p, min: null })), ...res];
+    box.querySelector("[data-altlist]").innerHTML = el._alts.length ? el._alts.map((r, i) => `
+      <label class="alt-row"><input type="checkbox" data-alti="${i}" ${chosen.has(r.item_code) ? "checked" : ""}>
+        ${thumb(r.item_code, false, "sm")}
+        <div class="grow"><div style="font-size:14px">${esc(r.name)}</div><div class="m muted" style="font-size:12px">${metaTags("", r.size)}${r.chains ? r.chains.length + " רשתות" : ""}</div></div>
+        <div class="num" style="font-size:13px">${r.min != null ? range(r.min, r.max) : ""}</div></label>`).join("")
+      : `<div class="muted" style="padding:6px">לא נמצא. נסי מילים אחרות.</div>`;
+  } catch (err) { box.querySelector("[data-altlist]").innerHTML = `<div class="muted">${esc(err.message)}</div>`; }
+}
+function altsClick(e, el, it) {
+  const box = el.querySelector("[data-alts]");
+  if (e.target.closest("[data-altgo]")) { openAlts(el, it, box.querySelector("[data-altq]").value.trim()); return; }
+  if (e.target.closest("[data-altsave]")) {
+    const codes = [...box.querySelectorAll("[data-alti]:checked")].map((c) => el._alts[+c.dataset.alti].item_code);
+    if (!codes.length) { toast("צריך לסמן לפחות מוצר אחד"); return; }
+    if (!codes.includes(it.pin)) {  // the main product was unchecked: the first checked one becomes main
+      const main = el._alts.find((r) => r.item_code === codes[0]);
+      it.pin = codes[0]; it.info = main; it.name = main.name;
+    }
+    it.alts = codes.filter((c) => c !== it.pin);
+    renderItems(); saveListSoon();
+    toast(it.alts.length ? `בכל סופר יילקח הזול מבין ${codes.length} מוצרים` : "ללא תחליפים");
+  }
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.matches?.("[data-altq]")) {
+    e.preventDefault(); e.target.closest(".item").querySelector("[data-altgo]").click();
+  }
+});
+
+// ---------- plan ----------
+// "what if": stores left out of this calculation only (cleared by a fresh "calculate")
+state.exclude = []; state.moves = {}; state.baseTotal = null;
+const bestTotal = (r) => (r.split || r.single)?.total ?? null;
+$("#planBtn").onclick = () => { state.exclude = []; state.moves = {}; runPlan(); };
+document.addEventListener("click", (e) => {
+  const w = e.target.closest("[data-without]");
+  if (w) { state.exclude.push(w.dataset.without); runPlan(); }
+  if (e.target.closest("[data-whatif-undo]")) {
+    if (state.lastResult?.fav_chosen && state.favBackup) {  // back to the recommendation, no new calculation
+      Object.assign(state.lastResult, state.favBackup, { fav_chosen: false }); state.favBackup = null;
+      state.tab = state.lastResult.split ? "split" : "single"; renderResult();
+    } else { state.exclude = []; state.moves = {}; runPlan(); }
+  }
+  const fv = e.target.closest("[data-fav]");
+  if (fv) {
+    const r = state.lastResult, fa = r.fav_alt;
+    if (fv.dataset.fav === "go") {
+      state.favBackup = { single: r.single, split: r.split, savings: r.savings };
+      Object.assign(r, { single: fa.plan, split: null, savings: null, fav_chosen: true });
+      state.tab = "single";
+    } else {
+      const key = fa.key + "|" + fa.missing_items.join(",");
+      LS.set("gc-fav-dismissed", JSON.stringify([...favDismissed(), key].slice(-30)));
+    }
+    renderResult();
+  }
+  const mv = e.target.closest("[data-move]");
+  if (mv) moveItem(mv.dataset.ref, mv.dataset.move);
+});
+// "stay as is" on the favourite-store offer: not shown again for the same chain and missing products
+const favDismissed = () => { try { return JSON.parse(LS.get("gc-fav-dismissed") || "[]"); } catch { return []; } };
+async function runPlan() {
+  document.body.classList.remove("promos-open");
+  if (!state.items.some((i) => i.active !== false)) { toast("אין מוצרים בקנייה הקרובה. הוסיפי מהמאגר עם ➕"); return; }
+  $("#planBtn").disabled = true; $("#planBtn").textContent = "מחשב…";
+  $("#out").classList.add("busy");
+  if (state.lastResult) toast("מחשב מחדש…");
+  try {
+    state.lastResult = await api("/api/plan", { ...area(), text: toText(), max_stores: +$("#maxStores").value,
+      promos: $("#usePromos").checked, club: $("#useClub").checked, favorites: state.favorites, exclude: state.exclude,
+      moves: state.moves });
+    if (!state.exclude.length && !Object.keys(state.moves).length) state.baseTotal = bestTotal(state.lastResult);
+    state.tab = state.lastResult.split ? "split" : "single";
+    renderResult();
+    if (isMobile()) go("results");
+  } catch (e) { toast(e.message); }
+  finally { $("#planBtn").disabled = false; $("#planBtn").textContent = "חשב את הסל הזול ביותר"; $("#out").classList.remove("busy"); }
+}
+
+// quantity as a small badge on the picture corner, only when more than one
+const withQty = (img, q) => q === 1 ? img : `<span class="qwrap">${img}<span class="qbadge" title="כמות">${+(+q).toFixed(2)}</span></span>`;
+// inside each store the lines are grouped by category, in the order of a walk through the store
+function planCat(it) {
+  const li = state.items.find((x) => it.pin && x.pin === it.pin);
+  return li ? catOf(li) : categorize(it.raw, !it.item_code || it.item_code.length < 8);
+}
+function byCategory(items, row) {
+  const by = {};
+  items.forEach((it) => (by[planCat(it)] ||= []).push(it));
+  return catOrder().filter(([k]) => by[k]).map(([k, icon, label]) =>
+    `<div class="cat-h">${icon} ${label} <span class="muted">(${by[k].length})</span></div>${by[k].map(row).join("")}`).join("");
+}
+// price per 100 g / 100 ml / unit, small under the price
+const unitHtml = (u) => u ? `<span class="unit-p">${money(u.value)} ל${u.per === "יח׳" ? "" : "-"}${esc(u.per)}</span>` : "";
+// move a product by hand to another store of the split ("I'm there anyway")
+function movesHtml(it, plan, key) {
+  const others = (it.options || []).filter((o) => o.key !== key && plan.stores.some((st) => st.key === o.key));
+  if (!others.length || plan.stores.length < 2) return "";
+  return `<details class="moves"><summary>↔ לסופר אחר</summary>${others.map((o) => {
+    const d = o.price - it.price;
+    return `<button class="mv" data-move="${esc(o.key)}" data-ref="${esc(it.ref)}">${esc(o.chain)} ${money(o.price)}
+      <span class="muted">(${d >= 0 ? "+" : "−"}${money(Math.abs(d))})</span></button>`; }).join("")}</details>`;
+}
+// moving is done right here (no new calculation): every store's price for the product came with the result
+function moveItem(ref, key) {
+  const r = state.lastResult, plan = r?.split;
+  if (!plan) return;
+  const from = plan.stores.find((st) => st.items.some((x) => x.ref === ref));
+  const to = plan.stores.find((st) => st.key === key);
+  const it = from?.items.find((x) => x.ref === ref);
+  const o = it?.options.find((x) => x.key === key);
+  if (!it || !to || !o || from === to) return;
+  const moved = { ...it, price: o.price, regular: o.regular, deal: o.deal, unit: o.unit, item_code: o.item_code };
+  from.items.splice(from.items.indexOf(it), 1); to.items.push(moved);
+  plan.stores = plan.stores.filter((st) => st.items.length);
+  plan.stores.forEach((st) => { st.subtotal = +st.items.reduce((a, x) => a + x.price, 0).toFixed(2); });
+  const d = o.price - it.price;
+  plan.total = +(plan.total + d).toFixed(2);
+  plan.promo_savings = +plan.stores.flatMap((st) => st.items).reduce((a, x) => a + x.regular - x.price, 0).toFixed(2);
+  if (r.savings != null) r.savings = +(r.savings - d).toFixed(2);
+  state.moves[ref] = key; r.moved = Object.keys(state.moves).length;
+  renderResult();
+  toast(`הועבר ל${o.chain} (${d >= 0 ? "+" : "−"}${money(Math.abs(d))})`);
+}
+function planHtml(plan) {
+  if (!plan) return `<div class="muted">אין תוצאה.</div>`;
+  return plan.stores.map((s) => `
+    <div class="store">
+      <div class="store-h"><span>${esc(s.label)}</span><span class="num">${money(s.subtotal)}${s.key && plan.stores.length > 1 ? `<button class="link" data-without="${esc(s.key.split(":")[0])}" title="לחשב מחדש בלי הרשת הזו (חד-פעמי)">בלי</button>` : ""}</span></div>
+      ${byCategory(s.items, (it) => `
+        <div class="line">
+          ${withQty(thumb(it.item_code, !it.item_code || it.item_code.length < 8, "sm", it.raw), it.qty)}
+          <div class="what"><div class="a">${esc(it.raw)}${it.pin && it.item_code !== it.pin ? ` <span class="tag alt">🔄 תחליף</span>` : ""}</div>
+            ${it.deal ? `<span class="deal chip-1" title="${esc(it.deal.text)}">🏷️ ${esc(it.deal.price)}${it.deal.tags[1] ? " · " + esc(it.deal.tags[1]) : ""}${it.deal.until ? " · עד " + esc(it.deal.until.slice(0, 5)) : ""}</span>` : ""}
+            ${buyMoreHtml(it)}${tipsHtml(it)}${movesHtml(it, plan, s.key)}</div>
+          <div class="num">${it.deal ? `<span class="was">${money(it.regular)}</span>` : ""}${money(it.price)}${unitHtml(it.unit)}</div>
+        </div>`)}
+    </div>`).join("") + (plan.missing.length ? `<div class="store out-of-stock">
+      <div class="store-h"><span>📦 אין במלאי כאן (${plan.missing.length})</span></div>
+      ${(plan.missing_items || plan.missing.map((n) => ({ raw: n, qty: 1 }))).map((it) => `
+        <div class="line">
+          ${withQty(thumb(it.item_code, !it.item_code || it.item_code.length < 8, "sm", it.raw), it.qty)}
+          <div class="what"><div class="a">${esc(it.raw)}</div>
+            ${it.chain ? `<div class="b">הכי זול באזור: ב${esc(it.chain)}</div>` : ""}
+            ${it.subs?.length ? `<div class="oos-subs"><div class="tip-h">🔁 יש כאן במקום:</div>${it.subs.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm")}
+              <div class="grow"><div>${esc(c.name)}</div><div class="muted" style="font-size:12px">${money(c.price)} · ${money(c.unit_price)} ל${esc(c.per)} · ${esc(c.chains.join(", "))}</div></div>
+              ${it.pin ? `<button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">➕ כתחליף</button>` : ""}</div>`).join("")}</div>` : ""}</div>
+          <div class="num">${it.price != null ? money(it.price) : ""}</div>
+        </div>`).join("")}
+    </div>` : "") + produceHtml(state.lastResult?.produce);
+}
+const vegGot = () => { try { return JSON.parse(localStorage.getItem("gc-veg-got") || "[]"); } catch { return []; } };
+document.addEventListener("change", (e) => {
+  if (!e.target.matches?.("[data-veg]")) return;
+  const got = new Set(vegGot()), n = e.target.dataset.veg;
+  e.target.checked ? got.add(n) : got.delete(n);
+  localStorage.setItem("gc-veg-got", JSON.stringify([...got]));
+});
+// fruit and vegetables: not compared or tied to a store – a list of their own at the bottom
+function produceHtml(list) {
+  if (!list?.length) return "";
+  return `<div class="store produce-sec">
+    <div class="store-h"><span>🥬 פירות וירקות (${list.length})</span><span class="muted" style="font-size:12px;font-weight:400">בכל סופר שנוח</span></div>
+    ${list.map((it) => `<div class="line">
+      <input type="checkbox" class="got veg-got" data-veg="${esc(it.raw)}" ${vegGot().includes(it.raw) ? "checked" : ""} title="קניתי">
+      ${withQty(thumb(it.item_code, !it.item_code || it.item_code.length < 8, "sm", it.raw), it.qty)}
+      <div class="what"><div class="a">${esc(it.raw)}</div></div></div>`).join("")}
+  </div>`;
+}
+const BADGES = { alts: ["b-exact", "כולל תחליפים"], barcode: ["b-exact", "מוצר מדויק"], produce: ["b-produce", "לפי ק״ג"], name: ["b-approx", "משוער"], none: ["b-none", "לא נמצא"] };
+
+function renderResult() {
+  const r = state.lastResult, single = r.single, split = r.split;
+  const best = split ? "split" : "single";  // a split is returned only when it is cheaper
+  const note = (p) => !p ? "" : p.missing.length ? ` · ${p.missing.length} אין במלאי` : " · כל המוצרים";
+  const changed = [r.excluded?.length ? "מחושב בלי " + r.excluded.join(", ") : "",
+                   r.moved ? (r.moved === 1 ? "מוצר אחד הועבר" : r.moved + " מוצרים הועברו") + " ידנית" : "",
+                   r.fav_chosen ? `רק ${r.fav_alt.chain} · ${money(r.fav_alt.saving)} פחות על אותם מוצרים` : ""].filter(Boolean);
+  const diff = changed.length && !r.fav_chosen && state.baseTotal != null ? bestTotal(r) - state.baseTotal : null;
+  const fa = r.fav_alt, favKey = fa && fa.key + "|" + fa.missing_items.join(",");
+  const showFav = fa && !r.fav_chosen && !favDismissed().includes(favKey);
+  $("#out").innerHTML = `
+    ${changed.length ? `<div class="whatif"><span>${esc(changed.join(" · "))}${diff != null ? ` · <b>${diff >= 0 ? "+" : "−"}${money(Math.abs(diff))}</b>` : ""}</span>
+      <button class="link" data-whatif-undo>ביטול</button></div>` : ""}
+    ${showFav ? `<div class="fav-alt">
+      <div>⭐ <b>ב${esc(fa.chain)} היית משלמת ${money(fa.saving)} פחות</b> <span class="muted">(על אותם מוצרים)</span></div>
+      ${fa.missing_items.length ? `<div class="muted">אבל אין שם: ${esc(fa.missing_items.join(", "))}</div>` : ""}
+      <div class="fav-btns"><button data-fav="go">ללכת רק ל${esc(fa.chain)}</button><button data-fav="stay" class="ghost">להישאר ככה</button></div>
+    </div>` : ""}
+    <div class="hero-row">
+      <div class="hero">
+        <div class="k">${r.fav_chosen ? "הבחירה שלך" : "הסל הכי זול"} · ${best === "split" ? split.stores.length + " סופרים" : esc(single?.stores[0]?.label ?? "סופר אחד")}</div>
+        <div class="v">${money((best === "split" ? split : single)?.total ?? 0)}</div>
+        ${best === "split" && r.savings != null ? `<div class="s" title="${esc(r.savings_vs || "")}">${r.savings >= 0 ? `חוסכת ${money(r.savings)}` : `יקר ב-${money(-r.savings)}`} מול סופר אחד</div>` : ""}
+        <div class="m">${(split || single)?.promo_savings ? "כולל " + money((split || single).promo_savings) + " ממבצעים · " : ""}${r.store_count} סניפים נבדקו${r.prices_from ? " · מחירים מ-" + esc(r.prices_from.replace("T", " ").slice(0, 16)) : ""}</div>
+      </div>
+      <button id="exportBtn" class="send-btn" title="שליחה לאייפון ב-AirDrop">📲<small>לאייפון</small></button>
+    </div>
+    <div style="text-align:left;margin-top:4px"><a href="#" id="exportFile" class="muted" style="font-size:12px">הורדה כקובץ</a></div>
+    <div class="card" style="margin-top:14px">
+      <div class="tabs">
+        ${split ? `<span class="tab ${state.tab === "split" ? "on" : ""}" data-tab="split">סל מפוצל</span>` : ""}
+        <span class="tab ${state.tab === "single" ? "on" : ""}" data-tab="single">סופר אחד</span>
+        <span class="tab ${state.tab === "ranking" ? "on" : ""}" data-tab="ranking">דירוג סופרים</span>
+        <span class="tab ${state.tab === "matches" ? "on" : ""}" data-tab="matches">התאמת מוצרים</span>
+      </div>
+      <div id="tabBody"></div>
+    </div>`;
+  document.querySelectorAll("[data-tab]").forEach((t) => t.onclick = () => { state.tab = t.dataset.tab; renderResult(); });
+  $("#exportBtn").onclick = () => exportPage().catch((e) => toast("הייצוא נכשל: " + e.message));
+  $("#exportFile").onclick = (e) => { e.preventDefault(); exportPage("file").catch((e) => toast("הייצוא נכשל: " + e.message)); };
+  $("#tabBody").innerHTML = tabHtml(state.tab, r);
+}
+
+function tabHtml(tab, r) {
+  if (tab === "split") return planHtml(r.split);
+  if (tab === "single") return planHtml(r.single);
+  if (tab === "ranking") return `<div class="muted" style="font-size:12px;margin:6px 0">מדורג רק לפי מחיר: בכמה הסופר יקר מהזול ביותר באזור, על המוצרים שיש בו. מלאי לא משפיע על הדירוג (סופר צריך שיהיה בו לפחות חצי מהרשימה)</div>` + r.ranking.map((x, i) => `
+    <div class="line"><div class="num" style="width:22px">${i + 1}</div>
+      <div class="what"><div class="a">${esc(x.label)}</div>${x.missing ? `<details class="miss"><summary class="badge b-none">${x.missing} אין במלאי ▾</summary>
+        <ul>${(x.missing_items || []).map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details>` : ""}</div>
+      <div class="num">${money(x.total)}<div style="font-size:11px;font-weight:600;color:${x.above_cheapest <= 10 ? "var(--good)" : "var(--muted)"}">${x.above_cheapest > 0 ? "+" + x.above_cheapest + "% מהזול" : "הכי זול"}</div>${x.missing ? `<div class="muted" style="font-size:11px;font-weight:400">בלי ${x.missing} פריטים</div>` : ""}</div></div>`).join("");
+  if (tab === "matches") return r.matches.map((m) => { const [cls, txt] = BADGES[m.mode]; return `
+    <div class="line">
+      ${thumb(m.item_code, m.mode === "produce", "sm", m.raw)}
+      <div class="what"><div class="a">${esc(m.raw)}${m.qty !== 1 ? ` <span class="muted">×${m.qty}</span>` : ""} <span class="badge ${cls}">${txt}</span>${m.pinned ? " 📌" : ""}</div>
+        <div class="b">${m.mode === "alts" ? `${esc(m.label)} ועוד ${m.alts} תחליפים – הזול מביניהם בכל סופר`
+          : m.mode === "barcode" ? esc(m.label) + " " + metaTags(m.brand, m.size)
+          : m.mode === "produce" ? "הזול ביותר לק״ג בכל סניף" : m.mode === "name" ? "מוצרים שונים בכל רשת – כדאי לבחור מוצר מדויק 🔄" : "לא נמצא באזור"}
+          ${upsellTag(m.upsell)}</div></div>
+      <div class="num">${m.min != null ? range(m.min, m.max) : ""}<div class="muted">${m.stores ? m.stores + " סניפים" : ""}</div></div>
+    </div>`; }).join("");
+  return "";
+}
+
+// ---------- export: a self-contained HTML file (pictures embedded) to open on the phone ----------
+async function toDataUrl(src) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const c = document.createElement("canvas"), n = 96, r = Math.min(n / img.naturalWidth, n / img.naturalHeight);
+  c.width = Math.round(img.naturalWidth * r); c.height = Math.round(img.naturalHeight * r);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.8);
+}
+async function exportPage(mode = "airdrop") {
+  const r = state.lastResult; if (!r) return;
+  const btn = $("#exportBtn"); btn.disabled = true; btn.innerHTML = "⏳<small>מכין…</small>";
+  try {
+    const tabs = [r.split && ["split", "סל מפוצל"], ["single", "סופר אחד"], ["ranking", "דירוג סופרים"], ["matches", "התאמת מוצרים"]].filter(Boolean);
+    const first = tabs.some(([k]) => k === state.tab) ? state.tab : tabs[0][0];
+    const box = document.createElement("div");
+    box.innerHTML = `<div class="hero">${$(".hero").innerHTML}</div>
+      ${tabs.map(([k]) => `<input type="radio" name="tab" id="t-${k}" ${k === first ? "checked" : ""} hidden>`).join("")}
+      <div class="card" style="margin-top:14px">
+        <div class="tabs">${tabs.map(([k, label]) => `<label class="tab" for="t-${k}">${label}</label>`).join("")}</div>
+        ${tabs.map(([k]) => `<div class="pane p-${k}" data-plan="${k}">${tabHtml(k, r)}</div>`).join("")}
+      </div>`;
+    box.querySelectorAll("button, .tips, .moves, .buy-more").forEach((x) => x.remove());
+    const urls = new Map();  // the same picture appears in several tabs: convert once
+    await Promise.all([...box.querySelectorAll("img[data-code]")].map(async (img) => {
+      const src = img.getAttribute("src");
+      if (!urls.has(src)) urls.set(src, toDataUrl(src).catch(() => null));
+      const data = await urls.get(src);
+      if (!data) { img.remove(); return; }
+      img.src = data;
+      ["data-code", "title", "loading", "onerror"].forEach((a) => img.removeAttribute(a));
+    }));
+    box.querySelectorAll(".veg-got").forEach((x) => x.remove());
+    box.querySelectorAll(".pane .store:not(.out-of-stock) .line").forEach((l, i) => l.insertAdjacentHTML("afterbegin", `<input type="checkbox" class="got" data-i="${i}">`));
+    const tabCss = tabs.map(([k]) => `#t-${k}:checked ~ .card .p-${k} { display: block; }
+#t-${k}:checked ~ .card label[for="t-${k}"] { background: var(--ink); color: #fff; border-color: var(--ink); }`).join("\n");
+    const stamp = new Date().toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" });
+    const key = "gc-export-" + Date.now();
+    const html = `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>סל קניות – ${esc(stamp)}</title>
+<style>${document.querySelector("style").textContent}
+body { padding: 12px 12px 40px; }
+.got { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+.line:has(.got:checked) { opacity: .45; } .line:has(.got:checked) .a { text-decoration: line-through; }
+.pane { display: none; }
+${tabCss}
+</style></head><body><h2 style="margin:4px 0 10px">🛒 סל קניות <span class="muted" style="font-size:13px;font-weight:400">${esc(stamp)}</span></h2>
+${box.innerHTML}
+<script>try{const k=${JSON.stringify(key)},s=JSON.parse(localStorage.getItem(k)||"[]");
+document.querySelectorAll(".got").forEach(c=>{c.checked=s.includes(c.dataset.i);c.onchange=()=>localStorage.setItem(k,JSON.stringify([...document.querySelectorAll(".got:checked")].map(x=>x.dataset.i)))})}catch(e){}<\/script>
+</body></html>`;
+    const name = `סל-קניות-${new Date().toISOString().slice(0, 10)}.html`;
+    const file = new File([html], name, { type: "text/html" });
+    // AirDrop straight from the Mac (the server opens the system AirDrop window); a download otherwise
+    if (mode === "airdrop") {
+      try { await api("/api/airdrop", { html }); toast("נפתח חלון AirDrop – בחרי את האייפון"); return; }
+      catch (e) { toast(e.message + " – מוריד כקובץ במקום"); }
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast("הקובץ ירד – שלחי אותו לאייפון (AirDrop / וואטסאפ לעצמך) ופתחי ב-Safari");
+  } finally { btn.disabled = false; btn.innerHTML = "📲<small>לאייפון</small>"; }
+}
+
+// ---------- promotions browser ----------
+const pm = { stores: [], selected: [], offset: 0, total: 0, loaded: false, seq: 0, sort: "new", cat: "", best: false, mine: false };
+pm.items = [];
+const pmKeep = (it) => pm.items.push(it) - 1;
+const pmInList = (it) => state.items.some((x) => x.active !== false &&
+  (it.weighted ? !x.pin && x.name === it.name : x.pin === it.item_code));
+const pmSaved = () => JSON.parse(LS.get("gc-promos") || "{}");
+function pmSave() { LS.set("gc-promos", JSON.stringify({ city: $("#pmCity").value, chain: $("#pmChain").value, stores: pm.selected,
+  sort: pm.sort, cat: pm.cat, best: pm.best, mine: pm.mine })); }
+function pmInit() {
+  if (pm.loaded) return; pm.loaded = true;
+  const sv = pmSaved();
+  Object.assign(pm, { sort: sv.sort || "new", cat: sv.cat || "", best: !!sv.best, mine: !!sv.mine });
+  const cities = [...new Set([...state.selectedCities, ...state.cities])];
+  $("#pmCity").innerHTML = cities.map((c) => `<option ${c === sv.city ? "selected" : ""}>${esc(c)}</option>`).join("");
+  const chains = state.chains.filter((c) => !c.needs_password)
+    .sort((a, b) => state.selectedChains.includes(b.key) - state.selectedChains.includes(a.key));
+  $("#pmChain").innerHTML = `<option value="">בחרי רשת…</option>` +
+    chains.map((c) => `<option value="${c.key}" ${c.key === sv.chain ? "selected" : ""}>${esc(c.name)}</option>`).join("");
+  if (sv.chain) pmStores(sv.stores);
+}
+async function pmStores(keep) {
+  const chain = $("#pmChain").value;
+  $("#pmList").innerHTML = ""; $("#pmCount").textContent = ""; $("#pmMore").hidden = true;
+  if (!chain) { $("#pmStores").hidden = false; $("#pmStores").innerHTML = `<span class="muted">בחרי רשת</span>`; $("#pmCats").innerHTML = ""; return; }
+  pm.stores = await api("/api/promo_stores", { city: $("#pmCity").value, chain }).catch((e) => { toast(e.message); return []; });
+  const ids = pm.stores.map((s) => s.store_id);
+  pm.selected = keep?.length ? keep.filter((k) => ids.includes(k)) : [];
+  if (!pm.selected.length) pm.selected = ids;
+  pmRenderStores(); pmSave(); pmLoad();
+}
+function pmRenderStores() {
+  $("#pmStores").hidden = pm.stores.length === 1;
+  $("#pmStores").innerHTML = pm.stores.length ? pm.stores.map((s) =>
+    `<span class="chip ${pm.selected.includes(s.store_id) ? "on" : ""}" data-pms="${s.store_id}">${esc(s.name)}<span class="muted" style="font-size:11px"> · ${esc(s.address)}</span></span>`).join("")
+    : `<span class="muted">אין סניפים עם מחירים בעיר הזו. אפשר לעדכן מחירים בהגדרות.</span>`;
+}
+// codes of everything in the list and the library (main product and its substitutes)
+const pmMine = () => [...new Set(state.items.flatMap((i) => [i.pin, ...(i.alts || [])]).filter(Boolean))];
+function pmRenderFilters(cats) {
+  document.querySelectorAll("[data-pf]").forEach((c) => c.classList.toggle("on", !!pm[c.dataset.pf]));
+  $("#pmSort").value = pm.sort;
+  if (!cats) return;
+  const total = Object.values(cats).reduce((a, b) => a + b, 0);
+  $("#pmCats").innerHTML = `<span class="chip ${pm.cat ? "" : "on"}" data-pc="">הכול</span>` +
+    CATS.filter(([k]) => cats[k]).map(([k, icon, label]) =>
+      `<span class="chip ${pm.cat === k ? "on" : ""}" data-pc="${k}">${icon} ${label} <span class="muted" style="font-size:11px">${cats[k]}</span></span>`).join("");
+  if (!total) $("#pmCats").innerHTML = "";
+  $("#pmCats .chip.on")?.scrollIntoView({ inline: "nearest", block: "nearest" });
+}
+function pmItemHtml(it) {
+  const pct = it.after != null && it.before ? Math.round((1 - it.after / it.before) * 100) : 0;
+  const inList = pmInList(it);
+  return `<div class="line">
+    ${thumb(it.item_code, it.weighted, "md", it.name)}
+    <div class="what"><div class="a">${esc(it.name)}</div>
+      ${it.better ? `<div class="pm-cmp" title="${esc(it.better.store)}">זול יותר ב${esc(it.better.chain)}: ${money(it.better.unit)}${it.qty > 1 ? ` ליח׳` : ""}</div>`
+        : it.best ? `<div class="pm-cmp ok">🏆 הכי זול באזור</div>` : ""}
+      ${it.pack ? `<div class="pm-cmp pack">📦 משתלם יותר: ${esc(it.pack.size || it.pack.name)} ב-${money(it.pack.price)} = ${money(it.pack.unit.value)} ל${it.pack.unit.per === "יח׳" ? "" : "-"}${esc(it.pack.unit.per)}</div>` : ""}
+      ${it.real === false ? `<div class="pm-cmp fake">לא מבצע אמיתי: ב-${esc(it.low.day)} עלה ${money(it.low.price)} בלי מבצע</div>`
+        : it.real ? `<div class="pm-cmp">✓ מבצע אמיתי</div>` : ""}</div>
+    <div class="num">${it.after != null ? `<span class="was">${money(it.before)}</span>${money(it.after)}${it.weighted ? `<div class="muted" style="font-size:11px">לק״ג</div>` : ""}${pct >= 1 ? `<span class="pm-pct">‎-${pct}%</span>` : ""}` : money(it.before)}${unitHtml(it.unit)}</div>
+    ${inList ? `<button class="plus on" disabled title="כבר ברשימת הקניות">✓</button>`
+      : `<button class="plus" data-pmadd="${pmKeep(it)}" title="הוספה לרשימת הקניות">+</button>`}
+  </div>`;
+}
+// other products in the same deal (they can be mixed to reach "3 ב-20"): hidden by a filter, or past the first 24
+function pmOthersHtml(p) {
+  const others = p.others || [], n = others.length + (p.more || 0);
+  if (!n) return "";
+  const label = `+ עוד ${n} מוצרים שנכנסים לאותו מבצע (אפשר לשלב)`;
+  if (!others.length) return `<div class="pm-others muted">${label}</div>`;
+  return `<details class="pm-others"><summary class="muted">${label}</summary>${others.map(pmItemHtml).join("")}
+    ${p.more ? `<div class="muted">ועוד ${p.more}…</div>` : ""}</details>`;
+}
+async function pmLoad(more = false) {
+  if (!pm.selected.length) { $("#pmList").innerHTML = ""; $("#pmCount").textContent = "בחרי לפחות סניף אחד"; return; }
+  if (!more) { pm.offset = 0; pm.items = []; $("#pmList").innerHTML = `<div class="muted" style="padding:8px 0">טוען…</div>`; }
+  pmRenderFilters();
+  const req = { ...area(), chain: $("#pmChain").value, stores: pm.selected, q: $("#pmQ").value.trim(), offset: pm.offset, limit: 30,
+                club: $("#useClub").checked, sort: pm.sort, cat: pm.cat, best: pm.best, mine: pm.mine ? pmMine() : [] };
+  const seq = ++pm.seq;
+  const res = await api("/api/promos", req).catch((e) => { toast(e.message); return null; });
+  if (!res || seq !== pm.seq) return;  // a newer request is on its way
+  pm.total = res.total; pm.offset += res.promos.length;
+  if (pm.cat && !res.cats[pm.cat]) { pm.cat = ""; pmSave(); return pmLoad(); }  // that category has nothing now
+  pmRenderFilters(res.cats);
+  res.promos.forEach((p) => [...p.items, ...(p.others || [])].forEach((it) => { it._stores = p.stores; }));
+  const names = Object.fromEntries(pm.stores.map((s) => [s.store_id, s.name]));
+  const html = res.promos.map((p) => `
+    <div class="promo">
+      <div class="promo-h"><span class="pm-tag">${esc(p.price)}</span>${p.tags.map((t) => `<span class="pm-meta">· ${esc(t)}</span>`).join("")}
+        <span class="pm-meta">· ${p.new ? "<b>חדש</b> · " : ""}עד ${esc((p.until || "—").slice(0, 5))}</span></div>
+      <div class="desc">${esc(p.description)}${pm.selected.length > 1 && p.stores.length < pm.selected.length ? ` · רק ב${esc(p.stores.map((id) => names[id]).join(", "))}` : ""}</div>
+      ${p.items.map(pmItemHtml).join("")}
+      ${pmOthersHtml(p)}
+    </div>`).join("");
+  if (more) $("#pmList").insertAdjacentHTML("beforeend", html);
+  else $("#pmList").innerHTML = html || `<div class="muted" style="padding:8px 0">${pm.mine ? "אין כרגע מבצעים על מוצרים מהרשימה שלך." : "לא נמצאו מבצעים."}</div>`;
+  $("#pmCount").textContent = `${pm.total} מבצעים` + (pm.stores.length === 1 ? ` · ${pm.stores[0].name}` : "");
+  $("#pmMore").hidden = pm.offset >= pm.total;
+}
+$("#pmFilters").onclick = (e) => { const f = e.target.closest("[data-pf]")?.dataset.pf; if (!f) return;
+  pm[f] = !pm[f]; pmSave(); pmLoad(); };
+// a mouse wheel scrolls up/down only: turn it into sideways scrolling over the category row
+$("#pmCats").addEventListener("wheel", (e) => {
+  const el = e.currentTarget;
+  if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  e.preventDefault();
+  el.scrollLeft -= e.deltaY;  // RTL: scrolling down moves on to the next categories (to the left)
+}, { passive: false });
+$("#pmCats").onclick = (e) => { const c = e.target.closest("[data-pc]"); if (!c) return;
+  pm.cat = c.dataset.pc; pmSave(); pmLoad(); };
+$("#pmSort").onchange = () => { pm.sort = $("#pmSort").value; pmSave(); pmLoad(); };
+$("#pmCity").onchange = () => pmStores(); $("#pmChain").onchange = () => pmStores();
+$("#pmStores").onclick = (e) => { const id = +e.target.closest("[data-pms]")?.dataset.pms; if (!id) return;
+  pm.selected = pm.selected.includes(id) ? pm.selected.filter((x) => x !== id) : [...pm.selected, id];
+  pmRenderStores(); pmSave(); pmLoad(); };
+let pmTimer; $("#pmQ").oninput = () => { clearTimeout(pmTimer); pmTimer = setTimeout(() => pmLoad(), 350); };
+$("#pmMore").onclick = () => pmLoad(true);
+$("#pmList").onclick = (e) => {
+  const b = e.target.closest("[data-pmadd]"); if (!b) return;
+  const it = pm.items[+b.dataset.pmadd];
+  // the mom page: a deal of the produce store goes to the fruit & vegetables screen
+  // (a deal in both stores: by category)
+  const at = !PROFILE ? "" : Object.keys(PROFILE.screens).find((k) => (it._stores || []).every((id) => PROFILE.screens[k].includes(id)))
+    || (categorize(it.name, it.weighted) === "produce" ? "veg" : "shop");
+  // produce sold by weight uses chain-internal codes: add it by name so every chain can match it
+  if (it.weighted || it.item_code.length < 8) addItem({ name: it.name, qty: 1, pin: "", at, info: { name: it.name, weighted: true, price: it.before } });
+  else addItem({ name: it.name, qty: 1, pin: it.item_code, at, info: { item_code: it.item_code, name: it.name } });
+  b.outerHTML = `<button class="plus on" disabled title="נוסף לרשימת הקניות">✓</button>`;
+};
+$("#promosToggle").onclick = () => { document.body.classList.toggle("promos-open"); pmInit(); };
+document.querySelector('[data-nav="promos"]').addEventListener("click", pmInit);
+
+// ---------- init ----------
+(async function init() {
+  const cfg = await api("/api/config" + (PROFILE ? "?profile=" + PROFILE.key : ""));
+  CATS = cfg.cats; CAT_RULES = cfg.cat_rules;
+  if (PROFILE) imaSetup();
+  const saved = JSON.parse(LS.get("gc-settings") || "null");
+  state.cities = saved?.cities?.length ? [...new Set([...cfg.cities, ...saved.cities])] : cfg.cities;
+  state.selectedCities = saved?.selectedCities ?? [cfg.cities[0]];
+  state.chains = cfg.chains;
+  const known = new Set(cfg.chains.map((c) => c.key));
+  state.selectedChains = (saved?.selectedChains ?? cfg.chains.filter((c) => c.default).map((c) => c.key)).filter((k) => known.has(k));
+  if (saved?.maxStores) $("#maxStores").value = saved.maxStores;
+  state.favorites = saved?.favorites || [];
+  if (saved && "useClub" in saved) $("#useClub").checked = saved.useClub;
+  // Default chains added after the settings were saved (e.g. Super-Pharm) start selected.
+  if (saved) {
+    const seen = saved.knownChains || ["osher_ad", "victory", "yohananof", "hazi_hinam", "rami_levy", "shufersal", "carrefour"];
+    cfg.chains.filter((c) => c.default && !seen.includes(c.key) && !state.selectedChains.includes(c.key))
+      .forEach((c) => state.selectedChains.push(c.key));
+    saveSettings();
+  }
+  if (PROFILE) { state.selectedCities = PROFILE.cities; state.selectedChains = PROFILE.chains; }
+  state.items = parseText(cfg.list_text);
+  // fruit & vegetables count whole units or bags (older lines may still say kilos)
+  state.items.filter(isVeg).forEach((i) => { i.qty = Math.max(1, Math.round(i.qty)); if (i.unit === "kg") i.unit = ""; });
+  renderChips(); renderItems(); refreshCoverage();
+  if (PROFILE) { imaPrices(); if (!isMobile()) { document.body.classList.add("promos-open"); pmInit(); } }
+  const pins = state.items.filter((i) => i.pin).map((i) => i.pin);
+  if (pins.length) {
+    const info = await api("/api/products", { codes: pins }).catch(() => ({}));
+    state.items.forEach((i) => { if (i.pin && info[i.pin]) i.info = info[i.pin]; });
+    renderItems();
+  }
+  const s = await api("/api/update/status");
+  if (s.running) { $("#logBox").hidden = false; pollUpdate(); }
+})();
+</script>
+</body>
+</html>

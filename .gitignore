@@ -1,0 +1,10 @@
+.venv/
+data/*
+!data/cities.json
+shopping_list.txt
+__pycache__/
+*.pyc
+.idea/
+*.iml
+deploy/hf/
+.claude/
