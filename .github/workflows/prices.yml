@@ -5,6 +5,8 @@ on:
   schedule:
     - cron: "0 3,11 * * *"   # about 05:00/06:00 and 13:00/14:00 in Israel
   workflow_dispatch:
+  push:
+    branches: [local-data]   # the home computer sent the chains that refuse servers abroad: merge and publish
 permissions:
   contents: write
 concurrency: prices
@@ -17,6 +19,8 @@ jobs:
       TZ: Asia/Jerusalem
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -25,11 +29,21 @@ jobs:
           mkdir -p data
           if gh release download prices -p prices.db.gz -D data; then gunzip -f data/prices.db.gz; fi
       - name: Download prices
+        if: github.event_name != 'push'
         env:
           GC_CREDENTIALS: ${{ secrets.GC_CREDENTIALS }}
-        run: >
-          python -m grocery_checker update --max-age-hours 6
-          --city "ראשון לציון" --city "רחובות" --city "חולון" --city "נס ציונה"
+        run: |
+          CHAINS=$(python -c "from grocery_checker.chains import DEFAULT_CHAINS as d; from grocery_checker.sync import LOCAL_CHAINS as l; print(','.join(c for c in d if c not in l))")
+          python -m grocery_checker update --max-age-hours 6 --chains "$CHAINS" \
+            --city "ראשון לציון" --city "רחובות" --city "חולון" --city "נס ציונה"
+      - name: Chains from the home computer
+        run: |
+          if git fetch -q --depth 1 origin local-data; then
+            git show FETCH_HEAD:extra.db.gz | gunzip > extra.db
+            python -m grocery_checker merge-local extra.db
+          else
+            echo "nothing from the computer yet"
+          fi
       - name: Publish
         run: |
           python - <<'PY'

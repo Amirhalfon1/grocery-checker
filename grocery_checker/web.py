@@ -18,7 +18,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from grocery_checker import airdrop, categories, cloud_store, images, service
+from grocery_checker import airdrop, categories, cloud_store, images, service, sync
 from grocery_checker.chains import CHAINS, DEFAULT_CHAINS
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -54,6 +54,8 @@ class UpdateJob:
     def _run(self, cities, chains, force):
         try:
             service.run_update(cities, chains, self.lines.append, force=force)
+            if not cloud_store.PRICES_URL and set(service.check_chains(chains)) & set(sync.LOCAL_CHAINS):
+                sync.push_local(service.DATA / "prices.db", cities, self.lines.append)
         except Exception as e:  # surface any failure in the UI log
             self.lines.append(f"✗ שגיאה: {e}")
         finally:

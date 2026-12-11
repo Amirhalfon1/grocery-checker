@@ -77,6 +77,11 @@ def cmd_serve(args) -> None:
     serve(args.port, open_browser=not args.no_browser, lan=args.lan)
 
 
+def cmd_merge_local(args) -> None:
+    from grocery_checker import sync
+    sync.merge(service.DATA / "prices.db", Path(args.file))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="grocery_checker", description="רשימת קניות זולה לפי קבצי שקיפות מחירים")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -105,9 +110,13 @@ def main() -> None:
     p.add_argument("--no-browser", action="store_true")
     p.add_argument("--lan", action="store_true", help="גישה גם מהטלפון ברשת הביתית")
 
+    p = sub.add_parser("merge-local", help="(GitHub) מיזוג הרשתות שהמחשב הוריד")
+    p.add_argument("file")
+
     args = ap.parse_args()
     try:
-        {"update": cmd_update, "plan": cmd_plan, "search": cmd_search, "serve": cmd_serve}[args.cmd](args)
+        {"update": cmd_update, "plan": cmd_plan, "search": cmd_search, "serve": cmd_serve,
+         "merge-local": cmd_merge_local}[args.cmd](args)
     except service.UserError as e:
         sys.exit(str(e))
 
