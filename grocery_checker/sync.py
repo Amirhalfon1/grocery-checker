@@ -84,12 +84,17 @@ def push_local(db_path: Path, cities: list[str], log=print) -> bool:
         repo.mkdir()
         with open(tmp / "extra.db", "rb") as src, gzip.open(repo / "extra.db.gz", "wb", 6) as dst:
             shutil.copyfileobj(src, dst)
+        # GitHub runs a job on push only if the branch itself has it: the same job file as on main
+        wf = ROOT / ".github" / "workflows" / "prices.yml"
+        if wf.exists():
+            (repo / ".github" / "workflows").mkdir(parents=True)
+            shutil.copy(wf, repo / ".github" / "workflows" / "prices.yml")
         env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
         git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True,
                                         env=env, timeout=300, check=True)
         try:
             git("init", "-q", "-b", BRANCH)
-            git("add", "extra.db.gz")
+            git("add", "-A")
             git("-c", "user.name=grocery-checker", "-c", "user.email=grocery-checker@users.noreply.github.com",
                 "commit", "-qm", "prices of chains that refuse servers abroad")
             git("push", "-q", "--force", remote, f"HEAD:{BRANCH}")  # one commit only: no history piles up
