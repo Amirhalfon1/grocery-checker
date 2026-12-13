@@ -240,7 +240,8 @@ def _best_area_deal(deals: dict, code: str, shelf: float) -> dict | None:
         if c != code:
             continue
         for d in ds:
-            if d.weighted or d.second_unit or not d.plausible(shelf):
+            # deals with a condition ("מעל 100" = only in a basket over ₪100) are not a price you can count on
+            if d.weighted or d.second_unit or d.min_purchase or not d.plausible(shelf):
                 continue
             u = d.total_price / d.min_qty
             if best is None or u < best[0]:
@@ -257,6 +258,10 @@ def watch(codes: list[str], city_names: list[str], chains: list[str] | None) -> 
         return {}
     prices = _area_prices(db, codes, set(info))
     deals = promos.load(db, codes, set(info))
+    sizes = products.info(db, codes)
+    for key in list(deals):  # deals whose description names other package sizes
+        b = sizes.get(key[2]) or {}
+        deals[key] = [d for d in deals[key] if promos.fits_size(d.description, b.get("base_qty"), b.get("base_kind"))]
     out = {}
     for c in codes:
         p = prices.get(c)
@@ -265,7 +270,7 @@ def watch(codes: list[str], city_names: list[str], chains: list[str] | None) -> 
             # a deal that costs more per unit than the regular price somewhere else is not worth showing
             if deal and deal["unit"] >= p["min"] - 0.005:
                 deal = None
-            out[c] = {"min": p["min"], "max": p["max"], "stores": p["stores"], "deal": deal}
+            out[c] = {"min": p["min"], "max": p["max"], "stores": p["stores"], "deal": deal, "chains": sorted(p["chains"])}
     return out
 
 
@@ -442,6 +447,7 @@ def _missing_row(m: Match, names: dict, subs: list | None = None) -> dict:
     return {"raw": (names.get(m.item_code) or {}).get("name") or m.item.raw or m.label,
             "qty": m.item.qty, "item_code": m.item_code or "",
             "price": round(best[1].cost(m.item.qty), 2), "chain": CHAINS[best[0][0]].NAME,
+            "chains_n": len({key[0] for key in m.offers}),
             "subs": subs or [], "pin": m.item.barcode or ""}
 
 
@@ -556,18 +562,24 @@ def compute_plan(list_text: str, city_names: list[str], chains: list[str] | None
         if len(have) < len(found):
             savings_vs += f" (על {len(have)} המוצרים שיש בשניהם)"
 
+    fav_stores = {k for k in info if k[0] in set(favorites or [])}
+
     def missing_subs(plan: Plan) -> dict:
-        """For products the plan's stores don't carry: similar products that these stores do sell."""
+        """For products the plan's stores don't carry: similar products sold in these stores,
+        or else in her favourite chains (in_plan tells which)."""
         out = {}
+        here = {CHAINS[k[0]].NAME for k in plan.stores}
         for i in plan.missing:
             m = found[i]
             if m.item_code:
-                got = substitutes.find(db, m.item_code, lambda cs: _area_prices(db, cs, set(plan.stores)), limit=3,
-                                       exclude={m.item_code, *m.item.alts}, any_price=True)
-                if got:
-                    for x in got:
-                        x["chains"] = list(x["chains"])
-                    out[i] = got
+                got = substitutes.find(db, m.item_code, lambda cs: _area_prices(db, cs, set(plan.stores) | fav_stores),
+                                       limit=6, exclude={m.item_code, *m.item.alts}, any_price=True)
+                for x in got:
+                    x["chains"] = list(x["chains"])
+                    x["in_plan"] = bool(here & set(x["chains"]))
+                got.sort(key=lambda x: not x["in_plan"])  # stable: cheapest first within each group
+                if got[:3]:
+                    out[i] = got[:3]
         return out
 
     fav_alt = _fav_alt(split or single, evaluated, found, favorites or [], pinfo) if found else None
@@ -613,12 +625,28 @@ def _ddmm(ts: str) -> str:
 
 
 _PROMO_CACHE: dict[tuple, tuple[float, list]] = {}
-PROMO_SORTS = ("new", "discount", "ending", "price")
+PROMO_SORTS = ("smart", "new", "discount", "ending", "price")
+
+
+def _smart_score(p: dict) -> float:
+    """"מומלצים": worth it and new. Discount (capped), cheapest in the area, freshness (up to two
+    weeks); a deal that is cheaper elsewhere in the area, or not a real deal, sinks."""
+    its = [it for it in p["items"] if not it["weighted"]]
+    best = any(it.get("best") for it in its)
+    compared = [it for it in its if "better" in it or it.get("best")]
+    worse = bool(compared) and all(it.get("better") for it in compared)
+    fake = any(it.get("real") is False for it in its)
+    try:
+        age = (datetime.now() - datetime.fromisoformat(p["_starts"][:19])).days
+    except (ValueError, TypeError):
+        age = 14
+    fresh = max(0, 14 - age)
+    return min(p["discount"] or 0, 60) + (20 if best else 0) + 1.5 * fresh - (45 if worse else 0) - (25 if fake else 0)
 
 
 def browse_promos(chain: str, store_ids: list[int], query: str = "", offset: int = 0, limit: int = 30,
                   include_club: bool = True, area_cities: list[str] | None = None,
-                  area_chains: list[str] | None = None, sort: str = "new", cat: str = "",
+                  area_chains: list[str] | None = None, sort: str = "smart", cat: str = "",
                   best_only: bool = False, mine: list[str] | None = None) -> dict:
     """Active deals in chosen branches, filtered and sorted. The full list (with the area price
     comparison, needed for the "cheapest in the area" filter) is cached for a few minutes, so
@@ -656,7 +684,9 @@ def browse_promos(chain: str, store_ids: list[int], query: str = "", offset: int
         cats[p["cat"]] = cats.get(p["cat"], 0) + 1
     if cat:
         out = [p for p in out if p["cat"] == cat]
-    if sort == "discount":
+    if sort == "smart":
+        out.sort(key=_smart_score, reverse=True)
+    elif sort == "discount":
         out.sort(key=lambda p: -(p["discount"] or 0))
     elif sort == "ending":
         out.sort(key=lambda p: p["_ends"] or "9999")
@@ -840,6 +870,9 @@ def price_compare(codes: list[str], qty: float, city_names: list[str], selected:
     info = area_stores(db, open_cities(), city_names, None)
     deals = promos.load(db, codes, set(info), include_club)
     names = products.info(db, codes)
+    for key in list(deals):
+        b = names.get(key[2]) or {}
+        deals[key] = [d for d in deals[key] if promos.fits_size(d.description, b.get("base_qty"), b.get("base_kind"))]
     q = ",".join("?" * len(codes))
     best: dict[str, dict] = {}
     for r in db.conn.execute(f"SELECT chain, store_id, item_code, price FROM prices WHERE item_code IN ({q})", codes):
@@ -869,10 +902,18 @@ PRICEY = 1.25       # "pricier here": at least 25% above the cheapest branch in 
 PRICEY_MIN = 2.0    # …and at least ₪2 more, so cheap items don't warn over a few agorot
 
 
+def _unit_deal(d, shelf: float) -> float | None:
+    """What one unit costs with this deal when buying enough for it (None if it doesn't really apply)."""
+    if d.min_purchase or not d.plausible(shelf):
+        return None
+    return d.unit_price(shelf)
+
+
 def store_prices(chain: str, store_id: int, items: list[dict], city_names: list[str],
                  include_club: bool = False) -> dict[str, dict]:
     """Prices in the branch she is standing in, for her list (or one scanned product), next to the
-    cheapest branch in the area. items: [{"code", "qty"}]. Deals are included for the quantity given."""
+    cheapest branch in the area. Comparisons are per unit (a deal counts at its own price per unit);
+    "cost" is for the quantity on the list. items: [{"code", "qty"}]."""
     db = open_db()
     want: dict[str, float] = {}
     for it in items:
@@ -884,37 +925,45 @@ def store_prices(chain: str, store_id: int, items: list[dict], city_names: list[
     here = (chain, int(store_id))
     info = area_stores(db, open_cities(), city_names, None)
     stores = set(info) | {here}
-    deals = promos.load(db, list(want), stores, include_club)
     pinfo = products.info(db, list(want))
+    deals = promos.load(db, list(want), stores, include_club)
+    for key in list(deals):  # deals whose description names other package sizes
+        b = pinfo.get(key[2]) or {}
+        deals[key] = [d for d in deals[key] if promos.fits_size(d.description, b.get("base_qty"), b.get("base_kind"))]
     out: dict[str, dict] = {}
-    best: dict[str, tuple] = {}
+    best: dict[str, dict] = {}
     codes = list(want)
     for i in range(0, len(codes), 500):
         chunk = codes[i:i + 500]
         q = ",".join("?" * len(chunk))
         for r in db.conn.execute(f"SELECT chain, store_id, item_code, price FROM prices WHERE item_code IN ({q})", chunk):
-            key, code = (r["chain"], r["store_id"]), r["item_code"]
+            key, code, shelf = (r["chain"], r["store_id"]), r["item_code"], r["price"]
             if key not in stores:
                 continue
-            qty = want[code]
-            options = [(r["price"] * qty, None)] + [(c, d) for d in deals.get((*key, code), [])
-                                                    if (c := d.cost(qty, r["price"])) is not None]
-            cost, deal = min(options, key=lambda x: x[0])
+            ds = deals.get((*key, code), [])
+            unit, deal = shelf, None
+            for d in ds:
+                u = _unit_deal(d, shelf)
+                if u is not None and u < unit - 0.005:
+                    unit, deal = u, d
             if key == here:
+                qty = want[code]
+                options = [(shelf * qty, None)] + [(c, d) for d in ds if (c := d.cost(qty, shelf)) is not None]
+                cost = min(options, key=lambda x: x[0])[0]
                 b = pinfo.get(code) or {}
-                # a deal that needs more units than she has on the list is still worth showing ("2 ב-12")
-                shown = deal or next((d for d in deals.get((*key, code), []) if d.plausible(r["price"])), None)
-                out[code] = {"shelf": r["price"], "cost": round(cost, 2), "qty": qty,
-                             "deal": _deal_dict(shown) if shown else None, "deal_used": deal is not None,
-                             "unit": products.unit_price(r["price"], b.get("base_qty"), b.get("base_kind"))}
-            if key in info and (code not in best or cost < best[code][0] - 0.005):
-                best[code] = (cost, CHAINS[key[0]].NAME, info[key]["name"])
+                out[code] = {"shelf": shelf, "unit_best": round(unit, 2), "cost": round(cost, 2), "qty": qty,
+                             "deal": {**_deal_dict(deal), "min_qty": deal.min_qty, "total": deal.total_price,
+                                      "second": deal.second_unit} if deal else None,
+                             "per100": products.unit_price(unit, b.get("base_qty"), b.get("base_kind"))}
+            if key in info and (code not in best or unit < best[code]["unit"] - 0.005):
+                best[code] = {"unit": round(unit, 2), "chain": CHAINS[key[0]].NAME, "store": info[key]["name"],
+                              "deal": _deal_dict(deal)["price"] if deal else None}
     for code in want:
         b = best.get(code)
         row = out.setdefault(code, {"shelf": None})   # shelf None: not sold in this branch
         if b:
-            row["area"] = {"cost": round(b[0], 2), "chain": b[1], "store": b[2]}
-            if row.get("cost") is not None:
-                diff = row["cost"] - b[0]
-                row["pricey"] = row["cost"] >= b[0] * PRICEY and diff >= PRICEY_MIN
+            row["area"] = b
+            if row.get("shelf") is not None:
+                diff = row["unit_best"] - b["unit"]
+                row["pricey"] = row["unit_best"] >= b["unit"] * PRICEY and diff * max(row["qty"], 1) >= PRICEY_MIN
     return out

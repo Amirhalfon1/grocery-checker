@@ -18,8 +18,8 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; }
-  html { touch-action: manipulation; overflow-x: hidden; overscroll-behavior-x: none; -webkit-text-size-adjust: 100%; }
-  body { overflow-x: hidden; }
+  html { touch-action: manipulation; overflow-x: clip; overscroll-behavior-x: none; -webkit-text-size-adjust: 100%; }
+  body { overflow-x: clip; }  /* clip, not hidden: "hidden" turns body into a scroll box and breaks the sticky buttons */
   html.scanning, html.scanning body { overflow: hidden; }
   @media (max-width: 899px) { input, select, textarea { font-size: 16px !important; } }
   body { font-family: -apple-system, "Segoe UI", "Rubik", Arial, sans-serif; background: var(--bg); color: var(--ink); font-size: 15px; }
@@ -61,12 +61,12 @@
   .db-open { flex: 1; border: 0; background: none; text-align: start; padding: 9px 12px; font-size: 14px; font-weight: 600; }
   .db-x { border: 0; background: none; color: var(--muted); padding: 9px 12px; }
   .db-row { display: flex; gap: 10px; align-items: center; padding: 7px 12px; border-top: 1px solid var(--line); font-size: 13px; }
-  .db-row .dl { display: inline-block; border: 1px solid #fecaca; color: var(--bad); font-size: 11px; border-radius: 999px; padding: 0 8px; margin-top: 3px; }
+  .db-row .dl { display: inline-block; background: #fef3c7; color: #78350f; font-size: 11px; border-radius: 999px; padding: 0 8px; margin-top: 3px; }
   .db-row .plus { width: 30px; height: 30px; font-size: 18px; }
   #out.busy { opacity: .45; pointer-events: none; transition: opacity .2s; }
   .unit-p { display: block; font-size: 11px; color: var(--muted); font-weight: 400; white-space: nowrap; }
   details.moves { margin-top: 3px; font-size: 12px; }
-  details.moves summary { display: inline-block; list-style: none; cursor: pointer; color: var(--muted); font-size: 12px; }
+  details.moves summary { display: inline-block; list-style: none; cursor: pointer; color: #9aa3ad; font-size: 11px; }
   details.moves[open] summary { color: var(--ink); }
   details.moves .mv { display: block; margin-top: 4px; padding: 5px 10px; font-size: 12px; text-align: start; }
   .pm-others { font-size: 12px; padding: 2px 0 6px; }
@@ -188,7 +188,22 @@
   .thumb.lg { width: 64px; height: 64px; border-radius: 12px; font-size: 26px; background: #fff; border: 1px solid var(--line); }
   .item .nm { font-weight: 600; font-size: 15px; line-height: 1.3; word-break: break-word; }
   .item .sz { font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .item .dl { display: inline-block; border: 1px solid #fecaca; color: var(--bad); font-size: 11px; border-radius: 999px; padding: 1px 8px; margin-top: 5px; }
+  .item .dl { display: inline-block; background: #fef3c7; color: #78350f; font-size: 11px; border-radius: 999px; padding: 1px 8px; margin-top: 5px; }
+  .item.crow { padding: 8px 10px; }
+  .crow .top { align-items: flex-start; }
+  .crow .nm { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .crow .mrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; }
+  .crow .mrow .sz { flex: 1 1 140px; margin: 0; }
+  .crow .qty { border-radius: 999px; }
+  .crow .qty button { width: 30px; height: 30px; font-size: 17px; }
+  .crow .qty span { min-width: 26px; font-weight: 600; }
+  .crow .dots { border: 0; background: none; color: var(--muted); font-size: 20px; padding: 2px 4px; flex: none; }
+  .crow .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .crow .chips .dl, .crow .chips .tag { margin: 0; }
+  .cat-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .cat-row select { flex: 1; padding: 6px 8px; font-size: 16px; }
+  .item .buy-n { display: block; font-size: 12px; margin-top: 4px; }
+  .item .pr-rng { font-weight: 600; color: var(--ink); white-space: nowrap; }
   .cat-mini { position: relative; flex: none; font-size: 14px; padding: 2px 4px; border-radius: 6px; opacity: .7; cursor: pointer; line-height: 1; }
   .cat-mini small { font-size: 9px; color: var(--muted); margin-inline-start: 1px; }
   .cat-mini:hover { opacity: 1; background: #f1f3f5; }
@@ -323,7 +338,19 @@
   .toast { position: fixed; inset-inline: 16px; bottom: calc(var(--nav-h) + 80px); z-index: 50; background: var(--ink); color: #fff;
            padding: 11px 14px; border-radius: 12px; text-align: center; font-size: 14px; opacity: 0; transform: translateY(10px);
            transition: .2s; pointer-events: none; }
-  .toast.show { opacity: 1; transform: none; }
+  .toast.show { opacity: 1; transform: none; pointer-events: auto; }
+  .miss-n { font-size: 13px; color: var(--muted); margin-top: 2px; } .miss-n b { color: var(--bad); }
+  .toast-act { margin-inline-start: 10px; padding: 4px 10px; font-size: 13px; background: #fff; color: var(--ink); border: 0; border-radius: 8px; }
+  .worth { margin-top: 8px; border-top: 1px dashed #cfd8d3; padding-top: 6px; }
+  .worth .wh { font-size: 13px; font-weight: 700; color: var(--accent); margin: 4px 0; }
+  .worth .line { opacity: .95; }
+  .worth .why-g { color: var(--good); font-size: 12px; font-weight: 600; }
+  details.out-of-stock > summary { list-style: none; cursor: pointer; }
+  details.out-of-stock > summary::-webkit-details-marker { display: none; }
+  details.out-of-stock:not([open]) > summary { border: 0; margin: 0; padding-bottom: 0; }
+  details.out-of-stock[open] .oos-open { display: none; }
+  .out-of-stock.top { border: 1.5px solid #f0c36d; background: #fffaf0; }
+  .oos-subs .star { color: #b7791f; font-size: 11px; }
 
   /* layout: mobile = one view + bottom nav; desktop = two columns */
   .bottom-nav { position: fixed; inset-inline: 0; bottom: 0; z-index: 25; height: calc(var(--nav-h) + env(safe-area-inset-bottom));
@@ -352,6 +379,8 @@
   body.ima .home-grid { grid-template-columns: 1fr; } body.ima .tile.wide { padding: 18px 16px; } body.ima .tile b { font-size: 19px; }
   body.ima .tile span { font-size: 14px; }
   #homeBtn { display: none; }
+  .bc { width: 1.25em; height: 1em; vertical-align: -0.12em; }
+  .tile .ic .bc { width: 30px; height: 24px; }
   /* in the store: her list with this branch's prices, a cart, and the scanner at the thumb */
   #view-store { display: none; }
   body[data-view="store"] #view-store { display: block; }
@@ -383,6 +412,14 @@
   .st-list button { display: flex; width: 100%; gap: 8px; align-items: baseline; text-align: start; border: 0; border-top: 1px solid var(--line);
                     border-radius: 0; padding: 13px 14px; font-size: 15px; background: none; }
   .st-list button:first-child { border-top: 0; } .st-list .d { margin-inline-start: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .tag.only { display: inline-block; background: #ede9fe; color: #5b21b6; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600; margin: 3px 0 0 4px; }
+  .only-t { color: #5b21b6; font-weight: 600; }
+  .sc-v { border-radius: 10px; padding: 9px 11px; font-size: 16px; font-weight: 700; line-height: 1.35; }
+  .sc-v.good { background: var(--good-soft); color: var(--good); } .sc-v.bad { background: var(--bad-soft); color: var(--bad); }
+  .sc-v.mid { background: var(--warn-soft); color: var(--warn); }
+  .sc-px { display: grid; grid-template-columns: auto 1fr auto; gap: 5px 10px; align-items: baseline; font-size: 15px; }
+  .sc-px > span:nth-child(3n+1) { color: var(--muted); font-size: 13px; } .sc-px b { font-size: 16px; }
+  .sc-px .sep { border-top: 1px solid var(--line); padding-top: 6px; }
   .sc-warn { background: var(--bad-soft); color: var(--bad); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
   .sc-good { background: var(--good-soft); color: var(--good); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
   body.ima [data-home="store"] { display: none; }
@@ -475,10 +512,9 @@
           <input type="search" id="q" placeholder="הקלידי מוצר, מותג או ברקוד…" autocomplete="off" enterkeyhint="search">
           <div class="ac-list" id="acList" hidden></div>
         </div>
-        <button class="icon-btn" id="scanBtn" title="סריקת ברקוד במצלמה">📷</button>
+        <button class="icon-btn" id="scanBtn" title="סריקת ברקוד במצלמה"><svg class="bc" viewBox="0 0 24 18" aria-hidden="true"><path d="M1 1h2v16H1zM4.5 1h1v16h-1zM7 1h2.5v16H7zM11 1h1v16h-1zM13.5 1h2v16h-2zM17 1h1v16h-1zM19.5 1h1v16h-1zM22 1h1v16h-1z" fill="currentColor"/></svg></button>
         <input type="file" id="scanFile" accept="image/*" capture="environment" hidden>
       </div>
-      <div class="muted" style="margin-top:6px">בחירה מהרשימה נועלת מוצר מדויק (מותג וגודל). Enter מוסיף כטקסט חופשי.</div>
       <div id="dealBanner"></div>
       <div class="items" id="items"></div>
     </div>
@@ -497,7 +533,7 @@
       </div>
       <div class="pm-chips" id="pmCats"></div>
       <div class="pm-bar"><span class="muted" id="pmCount"></span>
-        <label class="pm-sort">מיון: <select id="pmSort"><option value="new">חדשים</option><option value="discount">הנחה הכי גדולה</option>
+        <label class="pm-sort">מיון: <select id="pmSort"><option value="smart">מומלצים</option><option value="new">חדשים</option><option value="discount">הנחה הכי גדולה</option>
           <option value="ending">נגמרים בקרוב</option><option value="price">מחיר</option></select></label></div>
       <div id="pmList"></div>
       <button id="pmMore" hidden style="width:100%;margin-top:10px">עוד מבצעים</button>
@@ -526,6 +562,7 @@
 
 <script>
 const $ = (s) => document.querySelector(s);
+const BARCODE = '<svg class="bc" viewBox="0 0 24 18" aria-hidden="true"><path d="M1 1h2v16H1zM4.5 1h1v16h-1zM7 1h2.5v16H7zM11 1h1v16h-1zM13.5 1h2v16h-2zM17 1h1v16h-1zM19.5 1h1v16h-1zM22 1h1v16h-1z" fill="currentColor"/></svg>';
 // the simple page for someone else (/ima): own list, two fixed stores, a screen for each
 const PROFILE = window.PROFILE || null;
 const LS = { get: (k) => localStorage.getItem((PROFILE ? PROFILE.key + ":" : "") + k),
@@ -533,7 +570,7 @@ const LS = { get: (k) => localStorage.getItem((PROFILE ? PROFILE.key + ":" : "")
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money = (n) => "₪" + Number(n).toFixed(2);
 const range = (a, b) => a === b ? money(a) : `${money(a)}–${Number(b).toFixed(2)}`;
-const state = { added: new Set(), open: new Set(), cmpCache: {}, favorites: [], watch: {}, libOpen: !!LS.get("gc-libOpen"), libFilter: "", cities: [], selectedCities: [], chains: [], selectedChains: [], items: [], lastResult: null, tab: "split" };
+const state = { added: new Set(), open: new Set(), cmpCache: {}, favorites: [], watch: {}, libOpen: false, libFilter: "", cities: [], selectedCities: [], chains: [], selectedChains: [], items: [], lastResult: null, tab: "split" };
 
 async function api(path, body) {
   if (PROFILE && body !== undefined) body = { ...body, profile: PROFILE.key };
@@ -543,9 +580,13 @@ async function api(path, body) {
   if (!r.ok) throw new Error(data.error || r.statusText);
   return data;
 }
-function toast(msg) {
+function toast(msg, action) {
   const t = $("#toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 2600);
+  if (action) {  // [label, fn]: a button inside the toast (stays a little longer)
+    const b = document.createElement("button"); b.className = "toast-act"; b.textContent = action[0];
+    b.onclick = () => { t.classList.remove("show"); action[1](); }; t.append(b);
+  }
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), action ? 6000 : 2600);
 }
 // fruit and vegetables without a photo: the closest emoji by name (first match wins, so "תפוח אדמה" before "תפוח")
 const PRODUCE_EMOJI = [["תפוח אדמה|תפוחי אדמה|תפוא|תפו א|תפו\"א", "🥔"], ["בטטה", "🍠"], ["עגבני|שרי", "🍅"],
@@ -578,6 +619,16 @@ const dealTag = (d, cls = "") => dealTags(d, cls);
 // "4 ב-₪20" -> "4 ב-₪20 · ₪5.00 ליח׳": a multi-buy deal shows what one unit costs
 const dealLabel = (d) => esc(d.price) + (d.unit && /^\d/.test(d.price) ? ` · ${money(d.unit)} ליח׳` : "");
 // all "you could save" notes of a line, folded into one small toggle
+// the last basket's tips for this list item ("buy 4", a cheaper product): shown while planning, not in the cart
+function planTips(it) {
+  const p = state.lastResult && (state.lastResult.split || state.lastResult.single);
+  if (!p || !it.pin) return "";
+  const k = itKey(it), line = p.stores.flatMap((x) => x.items).find((l) => l.pin && l.pin.replace(/^0+/, "") === k);
+  if (!line) return "";
+  const u = line.upsell, more = u && u.min_qty > line.qty  // the deal itself is already on the chip: just the button
+    ? `<button class="link buy-n" data-buymore="${u.min_qty}" data-pin="${esc(line.pin)}" data-raw="${esc(line.raw)}">💡 לקנות ${u.min_qty} במבצע · ${money(u.unit)} ליח׳</button>` : "";
+  return more + tipsHtml(line);
+}
 function tipsHtml(it) {
   // the same kind of tip ("buy 2") in a selected chain and in another chain: one line, cheapest first
   // the "buy more" deal has its own line (buyMoreHtml); the toggle keeps the rest
@@ -602,7 +653,8 @@ document.addEventListener("click", (e) => {
   if (!item) { toast("המוצר לא נמצא ברשימה"); return; }
   item.alts = [...new Set([...(item.alts || []), b.dataset.addalt])];
   renderItems(); saveListSoon(); b.disabled = true; b.textContent = "✓ נוסף";
-  toast("נוסף כתחליף. חשבי שוב כדי לראות את ההשפעה");
+  if (state.lastResult && $("#view-results")?.contains(b)) toast("נוסף כתחליף", ["לחשב שוב", () => runPlan()]);
+  else toast("נוסף כתחליף. חשבי שוב כדי לראות את ההשפעה");
 });
 
 // cheaper in a chain that is not selected in the filters (same cities)
@@ -686,7 +738,7 @@ function renderHome() {
       <div class="home-grid">
         <button class="tile wide" data-home="veg"><span class="ic">🥬</span><div><b>פירות וירקות</b><br><span>${items(active("veg"))}</span></div></button>
         <button class="tile wide" data-home="shop"><span class="ic">🛒</span><div><b>סופר</b><br><span>${items(active("shop"))}</span></div></button>
-        <button class="tile wide main" data-home="scan"><span class="ic">📷</span><div><b>סריקת מוצר</b><br><span>המחיר בחצי חינם</span></div></button>
+        <button class="tile wide main" data-home="scan"><span class="ic">${BARCODE}</span><div><b>סריקת מוצר</b><br><span>המחיר בחצי חינם</span></div></button>
         <button class="tile wide" data-home="promos"><span class="ic">🏷️</span><div><b>מבצעים</b><br><span>${deals ? `<span class="hot">${deals} מוצרים שלך במבצע</span>` : "בחצי חינם השבוע"}</span></div></button>
       </div>`;
     return;
@@ -694,10 +746,10 @@ function renderHome() {
   const lp = lastPlanMeta();
   const got = Object.keys(cart().got).length;
   const lpText = !lp ? "עוד לא חישבת סל"
-    : `${money(lp.total)}${got ? ` · ${got} בעגלה` : lp.savings > 0 ? ` · חיסכון ${money(lp.savings)}` : ""} · ${dayLabel(lp.at)}`;
-  el.innerHTML = `<div class="home-hi"><b>${hi}</b><div>${esc($("#setSummary").textContent || "")}</div></div>
+    : `${esc(lp.where)} · ${money(lp.total)} · ${dayLabel(lp.at)}<br>${got ? `${got} מתוך ${lp.n} בעגלה` : `${lp.n} מוצרים`}`;
+  el.innerHTML = `<div class="home-hi"><b>${hi}</b></div>
     <div class="home-grid">
-      <button class="tile wide main" data-home="scan"><span class="ic">📷</span><div><b>סריקת מוצר</b><br><span>להוסיף לרשימה או לבדוק מחיר</span></div></button>
+      <button class="tile wide main" data-home="scan"><span class="ic">${BARCODE}</span><div><b>סריקת מוצר</b><br><span>להוסיף לרשימה או לבדוק מחיר</span></div></button>
       <button class="tile" data-home="list"><span class="ic">📝</span><b>רשימת הקניות</b><span>${items(active())}</span></button>
       <button class="tile" data-home="last"><span class="ic">🛒</span><b>עגלה</b><span>${lpText}</span></button>
       <button class="tile" data-home="promos"><span class="ic">🏷️</span><b>מבצעים</b><span>${deals ? `<span class="hot">${deals} מוצרים שלך במבצע</span>` : "מבצעים בסניפים באזור"}</span></button>
@@ -812,7 +864,7 @@ async function renderStore() {
   const s = curStore(); if (!s) return pickStore();
   const el = $("#view-store");
   const list = state.items.filter((i) => i.active !== false);
-  const codes = list.filter((i) => i.pin).map(itKey);
+  const codes = [...new Set([...list.filter((i) => i.pin).map(itKey), ...libCodes()])].sort();
   const key = `${s.chain}:${s.store_id}|${codes.join(",")}`;
   if (st.pricesKey !== key) {
     st.pricesKey = key; st.prices = {};
@@ -826,7 +878,7 @@ async function renderStore() {
     const k = itKey(it), p = it.pin ? st.prices[k] : null;
     const other = plan && it.pin && plan.at[k] && plan.at[k].key !== plan.key ? plan.at[k] : null;
     const why = !it.pin ? "" : !p || p.shelf == null ? "לא נמכר בסניף הזה"
-      : p.pricey ? `יקר ב-${Math.round((p.cost / p.area.cost - 1) * 100)}% · ב${p.area.chain} ${money(p.area.cost)}`
+      : p.pricey ? `יקר כאן · ב${p.area.chain} ${money(p.area.unit)} ליח׳`
       : other ? `לפי הסל: ב${other.chain}` : "";
     (why && !c.got[k] ? skip : here).push({ it, k, p, why, inPlan: plan && it.pin && plan.at[k]?.key === plan.key });
   });
@@ -836,7 +888,7 @@ async function renderStore() {
       ${thumb(it.pin || "", it.info?.weighted, "sm", it.info?.name || it.name)}
       <div style="min-width:0"><div class="nm">${esc(it.info?.name || it.name)}${it.qty !== 1 ? ` <b>×${+it.qty}</b>` : ""}</div>
         ${inPlan ? `<div class="tag">📍 לפי הסל</div>` : ""}${why ? `<div class="why">${esc(why)}</div>` : ""}</div>
-      <div class="pr">${p?.cost != null ? money(p.cost) : "—"}${p?.deal ? `<span class="deal">🏷️ ${esc(p.deal.price)}</span>` : ""}${p?.unit ? unitHtml(p.unit) : ""}</div></label>`;
+      <div class="pr">${p?.cost != null ? money(p.cost) : "—"}${p?.deal ? `<span class="deal">🏷️ ${esc(p.deal.price)}</span>` : ""}${p?.per100 ? unitHtml(p.per100) : ""}</div></label>`;
   const byCat = (rows) => {
     const g = {}; rows.forEach((r) => (g[catOf(r.it)] ||= []).push(r));
     return catOrder().filter(([k]) => g[k]).map(([k, icon, label]) => `<div class="cat">${icon} ${label}</div>` + g[k].map(row).join("")).join("");
@@ -848,7 +900,8 @@ async function renderStore() {
       <div class="muted">${esc(s.address || "")}</div></div><button class="link" data-st="change">החלפה</button></div>
     <div class="st-sec"><div class="h">🛒 לקנות כאן <span class="muted">(${here.length})</span></div>
       ${here.length ? byCat(here) : `<div class="st-row muted">אין מוצרים ברשימה. אפשר לסרוק מוצרים מהמדף.</div>`}</div>
-    ${extras.length ? `<div class="st-sec"><div class="h">📷 נוספו בסריקה <span class="muted">(${extras.length})</span></div>
+    ${worthSec(pickWorth(st.prices))}
+    ${extras.length ? `<div class="st-sec"><div class="h">${BARCODE} נוספו בסריקה <span class="muted">(${extras.length})</span></div>
       ${extras.map((x) => `<label class="st-row got"><input type="checkbox" class="ck" data-got="${esc(x.k)}" checked>
         ${thumb(x.k, false, "sm", x.name)}<div style="min-width:0"><div class="nm">${esc(x.name)}${x.qty !== 1 ? ` <b>×${+x.qty}</b>` : ""}</div></div>
         <div class="pr">${c.got[x.k]?.cost != null ? money(c.got[x.k].cost) : "—"}</div></label>`).join("")}</div>` : ""}
@@ -856,7 +909,7 @@ async function renderStore() {
       ${skip.map(row).join("")}</details>` : ""}
     <button class="st-done" data-st="done">סיימתי קניות</button>
     <div class="st-bar"><div class="tot"><b>${money(tot)}</b><div>${n} מתוך ${all} בעגלה · צפי ${money(est)}</div></div>
-      <button class="primary scan" data-st="scan">📷 סריקה</button></div>`;
+      <button class="primary scan" data-st="scan">${BARCODE} סריקה</button></div>`;
 }
 $("#view-store").addEventListener("change", (e) => {
   const k = e.target.dataset?.got; if (k == null) return;
@@ -875,6 +928,49 @@ $("#view-store").addEventListener("click", (e) => {
   else if (a === "scan") { scan.mode = "store"; startScanner(); }
   else if (a === "done") finishShopping();
 });
+// "כבר הולכת לשם": products from her library with a deal here, or cheapest in the area here
+const libCodes = () => [...new Set(state.items.filter((i) => i.active === false && i.pin).map(itKey))];
+function pickWorth(prices) {
+  const out = [];
+  state.items.forEach((it) => {
+    if (it.active !== false || !it.pin) return;
+    const k = itKey(it), p = prices[k];
+    if (!p || p.shelf == null) return;
+    const cheapest = p.area && p.unit_best <= p.area.unit + 0.005;
+    if (!p.deal && !cheapest) return;
+    out.push({ it, k, p, why: p.deal ? `🏷️ ${p.deal.price}${cheapest ? " · הכי זול באזור" : ""}` : "✓ הכי זול באזור" });
+  });
+  return out.sort((a, b) => !!b.p.deal - !!a.p.deal);
+}
+const worthRow = ({ it, k, p, why }) => `<div class="line">
+    ${thumb(it.pin, false, "sm", it.info?.name || it.name)}
+    <div class="what"><div class="a">${esc(it.info?.name || it.name)}</div><div class="why-g">${esc(why)}</div></div>
+    <div class="num">${money(p.unit_best)}<div class="muted" style="font-size:11px;font-weight:400">ליח׳</div><button data-worthadd="${esc(k)}" style="display:block;margin-top:4px;padding:4px 10px;font-size:12px">➕ לרשימה</button></div></div>`;
+const worthList = (rows) => rows.slice(0, 5).map(worthRow).join("") + (rows.length > 5
+  ? `<details><summary class="link" style="font-size:13px;padding:6px 0">עוד ${rows.length - 5}</summary>${rows.slice(5).map(worthRow).join("")}</details>` : "");
+const worthSec = (rows) => !rows.length || PROFILE ? "" : `<div class="st-sec worth"><div class="h">💡 שווה לקחת גם כאן <span class="muted">(${rows.length} מהמאגר)</span></div>${worthList(rows)}</div>`;
+// the cart: one box under each store it sends her to
+const worthCache = {};
+async function fillWorth() {
+  if (PROFILE) return;
+  const codes = libCodes(); if (!codes.length) return;
+  for (const box of document.querySelectorAll("#tabBody [data-worth]")) {
+    const [chain, sid] = box.dataset.worth.split(":"), key = `${box.dataset.worth}|${codes.join(",")}|${$("#useClub").checked}`;
+    worthCache[key] ||= api("/api/store_prices", { ...area(), chain, store_id: +sid, items: codes.map((code) => ({ code, qty: 1 })), club: $("#useClub").checked }).catch(() => ({}));
+    const rows = pickWorth(await worthCache[key]);
+    const name = box.dataset.wname;
+    if (rows.length && box.isConnected) box.innerHTML = `<div class="wh">💡 כבר בדרך ל${esc(name)}? שווה לקחת גם (מהמאגר):</div>${worthList(rows)}`;
+  }
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-worthadd]"); if (!b) return;
+  e.preventDefault();
+  const it = state.items.find((i) => i.pin && i.active === false && itKey(i) === b.dataset.worthadd); if (!it) return;
+  it.active = true; renderItems(); saveListSoon();
+  if (b.closest("#view-store")) renderStore();
+  else { const line = b.closest(".line"); b.replaceWith(Object.assign(document.createElement("span"), { className: "why-g", textContent: "✓ נוסף" })); line?.classList.add("muted"); }
+  toast(`נוסף לרשימה: ${it.info?.name || it.name}`);
+});
 // "סיימתי קניות": what she took goes to the library, what she didn't stays on the list
 function finishShopping() {
   const c = cart(), keys = new Set(Object.keys(c.got));
@@ -887,6 +983,23 @@ function finishShopping() {
   renderItems(); saveListSoon(); if (state.lastResult) renderResult(); go("home");
   toast(keys.size ? `סיימת · ${money(Object.values(c.got).reduce((a, x) => a + (x.cost || 0), 0))} בעגלה` : "יצאת מהסופר");
 }
+// one plain sentence: is it worth buying here? (prices compared per unit, a deal at its own unit price)
+function storeVerdict(p) {
+  const s = curStore();
+  if (!p || p.shelf == null) return { cls: "bad", text: `לא נמכר ב${s.chain_name} ${s.name}` + (p?.area ? ` · ב${p.area.chain} ${money(p.area.unit)} ליח׳` : "") };
+  const a = p.area, needs = p.deal && p.deal.min_qty > 1 ? ` אם קונים ${+p.deal.min_qty}` : "";
+  if (!a || p.unit_best <= a.unit + 0.005) return { cls: "good", text: "✓ הכי זול באזור" + needs };
+  if (p.pricey) return { cls: "bad", text: `יקר כאן · ב${a.chain} ${money(a.unit)} ליח׳` };
+  return { cls: "mid", text: `יש זול יותר · ב${a.chain} ${money(a.unit)} ליח׳` };
+}
+// what n units cost here, with the deal when buying enough for it
+function costHere(p, n) {
+  if (!p || p.shelf == null) return null;
+  const d = p.deal; if (!d) return p.shelf * n;
+  if (d.second) { const pairs = Math.floor(n / 2); return pairs * (p.shelf + d.total) + (n - 2 * pairs) * p.shelf; }
+  const m = d.min_qty, b = m >= 1 ? Math.floor(n / m) : 0;
+  return b ? b * d.total + (n - b * m) * p.shelf : p.shelf * n;
+}
 // the scan card inside the store: this branch's price, the area's cheapest, and "לקחתי"
 function storeScanCard(code, r, p) {
   const card = $("#scanCard"), c = cart();
@@ -896,17 +1009,19 @@ function storeScanCard(code, r, p) {
   const name = r?.name || existing?.info?.name || existing?.name || "";
   const meta = r ? [r.brand, r.size].filter(Boolean).join(" · ") : "ברקוד " + code;
   const s = curStore();
-  const price = !p || p.shelf == null ? `<div class="pr" style="color:var(--bad)">לא נמכר ב${esc(s.chain_name)} ${esc(s.name)}</div>`
-    : `<div class="pr">${money(p.shelf)} <span class="mt" style="font-weight:400">${p.unit ? `· ${money(p.unit.value)} ל-${esc(p.unit.per)}` : ""}</span></div>
-       ${p.deal ? `<div class="deals"><span class="deal">🏷️ מבצע כאן: ${esc(p.deal.price)}</span>${p.deal.until ? `<span class="deal sub">עד ${esc(p.deal.until.slice(0, 5))}</span>` : ""}</div>` : ""}`;
-  const cmp = !p?.area || p.shelf == null ? ""
-    : p.pricey ? `<div class="sc-warn">יקר ב-${Math.round((p.cost / p.area.cost - 1) * 100)}% · ב${esc(p.area.chain)} ${esc(p.area.store)} ${money(p.area.cost)}</div>`
-    : p.cost <= p.area.cost + 0.005 ? `<div class="sc-good">✓ המחיר הכי זול באזור</div>`
-    : `<div class="mt">הכי זול באזור: ${money(p.area.cost)} ב${esc(p.area.chain)}</div>`;
+  card.innerHTML = "";
+  const verdict = storeVerdict(p);
+  const dealUnit = p?.deal ? p.unit_best : null;
+  const priceRows = !p || p.shelf == null ? "" : `<div class="sc-px">
+      <span>כאן</span><span>ליחידה</span><b>${money(p.shelf)}</b>
+      ${p.deal ? `<span></span><span>במבצע ${esc(p.deal.price)}</span><b>${money(dealUnit)}</b>` : ""}
+      ${p.area ? `<span class="sep">באזור</span><span class="sep">הכי זול: ${esc(p.area.chain)}${p.area.deal ? ` (במבצע)` : ""}</span><b class="sep">${money(p.area.unit)}</b>` : ""}
+    </div>${p.per100 ? `<div class="mt" style="font-size:12px">${money(p.per100.value)} ל-${esc(p.per100.per)}${p.deal ? " במבצע" : ""}</div>` : ""}`;
   const note = c.got[k] ? "כבר בעגלה" : existing?.active ? `ברשימה ×${+existing.qty}` : existing ? "נמצא במאגר" : "";
   card.innerHTML = `<div class="head">${thumb(k, false, "", name)}<div style="min-width:0">
-      <div class="nm">${esc(name || "מוצר לא מוכר")}</div><div class="mt">${esc(meta)}</div>${price}</div></div>
-    ${cmp}${note ? `<div class="note">${esc(note)}</div>` : ""}
+      <div class="nm">${esc(name || "מוצר לא מוכר")}</div><div class="mt">${esc(meta)}</div></div></div>
+    <div class="sc-v ${verdict.cls}">${esc(verdict.text)}</div>${priceRows}
+    ${note ? `<div class="note">${esc(note)}</div>` : ""}
     <div class="sc-qty"><button class="ghost" data-sc="minus" aria-label="פחות">−</button><span id="scanQty">${scan.pending.qty}</span><button class="ghost" data-sc="plus" aria-label="יותר">+</button></div>
     <div class="sc-acts"><button class="primary" data-sc="took" style="flex:1.4">לקחתי ✓</button>
       ${existing?.active ? "" : `<button class="ghost" data-sc="list">לרשימה</button>`}${existing ? "" : `<button class="ghost" data-sc="lib">למאגר</button>`}</div>
@@ -922,8 +1037,8 @@ function tookScanned() {
     c.extra = [...(c.extra || []).filter((x) => x.k !== p.k), { k: p.k, name, qty: p.qty }];
   } else if (it.active !== false && it.qty !== p.qty) { it.qty = p.qty; renderItems(); saveListSoon(); }
   else if (it.active === false) c.extra = [...(c.extra || []).filter((x) => x.k !== p.k), { k: p.k, name, qty: p.qty }];
-  const unitCost = p.p?.shelf != null ? (p.qty === (p.p.qty || 1) ? p.p.cost : p.p.shelf * p.qty) : null;
-  c.got[p.k] = { cost: unitCost != null ? Math.round(unitCost * 100) / 100 : null, qty: p.qty };
+  const cost = costHere(p.p, p.qty);
+  c.got[p.k] = { cost: cost != null ? Math.round(cost * 100) / 100 : null, qty: p.qty };
   saveCart(c);
   const tot = Object.values(c.got).reduce((a, x) => a + (x.cost || 0), 0);
   resumeScan(`✓ ${name} בעגלה · סה״כ ${money(tot)}`);
@@ -939,7 +1054,9 @@ function saveLastPlan() {
 function lastPlanMeta() {
   const r = state.lastResult; if (!r) return null;
   const best = r.split || r.single;
-  return { total: best?.total ?? 0, savings: r.split ? r.savings : 0, at: state.lastAt || Date.now() };
+  const n = (best?.stores || []).reduce((a, x) => a + x.items.length, 0) + (r.produce?.length || 0);
+  return { total: best?.total ?? 0, savings: r.split ? r.savings : 0, at: state.lastAt || Date.now(), n,
+           where: (best?.stores || []).map((x) => x.chain).join(" + ") };
 }
 function loadLastPlan() {
   try {
@@ -1148,7 +1265,7 @@ function optHtml(r, i) {
   return `<div class="opt" data-i="${i}">
     ${thumb(r.item_code, r.weighted, "", r.name)}
     <div class="grow"><div class="t">${esc(r.name)}</div>
-      <div class="m">${metaTags(r.brand, r.size)}${PROFILE ? "" : `${r.weighted ? "יושווה לפי שם בכל רשת · " : ""}${r.chains.length} רשתות · ${r.stores} סניפים`}</div>
+      <div class="m">${metaTags(r.brand, r.size)}${PROFILE ? "" : `${r.weighted ? "יושווה לפי שם בכל רשת · " : ""}${r.chains.length === 1 ? `<b class="only-t">רק ב${esc(r.chains[0])}</b>` : r.chains.length + " רשתות"}`}</div>
       ${r.deal ? dealTags({ ...r.deal, tags: [r.deal.price, r.deal.chain, ...r.deal.tags.slice(1)] }) : ""}</div>
     <div class="p">${range(r.min, r.max)}</div></div>`;
 }
@@ -1204,7 +1321,14 @@ function addItem(it) {
   const same = it.pin && state.items.find((x) => x.pin === it.pin);
   if (same) { same.active = true; state.items.splice(state.items.indexOf(same), 1); state.items.unshift(same); }
   else { it.active = true; if (PROFILE) it.at = it.at || state.screen; state.items.unshift(it); }
-  renderItems(); saveListSoon(); toast(`נוסף לקנייה: ${it.info?.name || it.name}`);
+  renderItems(); saveListSoon();
+  const only = !PROFILE && it.pin && it.info?.chains?.length === 1 ? it.info.chains[0] : "";
+  if (!only) { toast(`נוסף לקנייה: ${it.info?.name || it.name}`); return; }
+  const item = same || it;
+  toast(`נוסף · נמכר רק ב${only}`, ["תחליפים", () => {
+    const el = [...document.querySelectorAll("#items .item")].find((x) => state.items[+x.dataset.i] === item);
+    if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); openAlts(el, item); }
+  }]);
 }
 async function addBarcode(code) {
   code = code.replace(/^0+/, "");
@@ -1422,8 +1546,8 @@ function renderItems() {
     .filter((i) => !libQ || (state.items[i].info?.name || state.items[i].name || "").includes(libQ));
   $("#items").innerHTML = `
     <div class="group-h"><b>🛒 לקנייה הקרובה (${now.length})</b>
-      ${now.length ? `<button data-a="allToLib" class="link">סיימתי – הכול חוזר למאגר</button>` : ""}</div>
-    ${now.length ? groupedHtml(now) : `<div class="muted" style="padding:6px 2px">אין מוצרים לקנייה. הוסיפי מהמאגר עם ➕ או חפשי למעלה.</div>`}
+</div>
+    ${now.length ? groupedHtml(now) + `<div style="text-align:center;margin:8px 0 4px"><button data-a="allToLib" class="link muted" style="font-size:13px">ניקוי הרשימה – הכול חוזר למאגר</button></div>` : `<div class="muted" style="padding:6px 2px">אין מוצרים לקנייה. הוסיפי מהמאגר עם ➕ או חפשי למעלה.</div>`}
     ${PROFILE && now.length && state.screen !== "veg" ? imaTotalHtml(now) : ""}
     <div class="group-h lib"><b>📦 המאגר שלי (${lib.length})</b>
       <button data-a="toggleLib" class="link">${state.libOpen ? "הסתר" : "הצג"}</button></div>
@@ -1456,6 +1580,7 @@ function itemHtml(i) {
   const w = it.pin && state.watch[it.pin];
   const deal = w?.deal ? `<span class="dl">🏷️ ${dealLabel(w.deal)} · ב${esc(w.deal.chain)}${w.deal.until ? " · עד " + esc(w.deal.until.slice(0, 5)) : ""}</span>` : "";
   const open = state.open.has(key);
+  if (!PROFILE && active) return compactHtml(i, it, { info, title, key, size, w, deal, open });
   return `<div class="item ${active ? "" : "in-lib"}" data-i="${i}">
     <div class="top">
       ${PROFILE && active && state.screen === "veg" ? `<span class="drag" data-drag aria-label="גרירה לשינוי הסדר" title="גרירה לשינוי הסדר">⠿</span>` : ""}
@@ -1464,8 +1589,9 @@ function itemHtml(i) {
       <div class="grow">
         <div class="nm">${esc(title)}</div>
         ${size ? `<div class="sz">${esc(size)}</div>` : ""}
-        ${deal}${it.alts?.length ? `<span class="tag alt">🔄 + ${it.alts.length} תחליפים</span>` : ""}
-        ${!active && w ? `<div class="sz">${range(w.min, w.max)}</div>` : ""}
+        ${!PROFILE && w?.chains?.length === 1 ? `<span class="tag only">רק ב${esc(w.chains[0])}</span>` : ""}${deal}${it.alts?.length ? `<span class="tag alt">🔄 + ${it.alts.length} תחליפים</span>` : ""}
+        ${w && !PROFILE ? `<div class="sz pr-rng"><span dir="ltr">${range(w.min, w.max)}</span>${it.qty !== 1 ? " ליח׳" : ""}</div>` : ""}
+        ${active && !PROFILE ? planTips(it) : ""}
         ${PROFILE && active && priceOf(it) != null ? `<div class="ima-price">${money(priceOf(it))}${info.weighted ? " לק״ג" : ""}${it.qty !== 1 && lineTotal(it) != null ? ` · סה״כ ${money(lineTotal(it))}` : ""}</div>` : ""}
       </div>
       <label class="cat-mini" title="שינוי קטגוריה">${(CATS.find(([k]) => k === catOf(it)) || CATS[CATS.length - 1])[1]}<small>▾</small>
@@ -1485,8 +1611,33 @@ function itemHtml(i) {
     <div class="results" data-cmp hidden></div>
   </div>`;
 }
+// her list: one compact row – picture, name, size and price, quantity, ⋯ (no tick box: she ticks in the cart)
+function compactHtml(i, it, { title, size, w, deal, open }) {
+  const meta = [size ? esc(size) : "", w ? `<b class="pr-rng" dir="ltr">${range(w.min, w.max)}</b>${it.qty !== 1 ? " ליח׳" : ""}` : ""].filter(Boolean).join(" · ");
+  const chips = (w?.chains?.length === 1 ? `<span class="tag only">רק ב${esc(w.chains[0])}</span>` : "") + deal
+    + (it.alts?.length ? `<span class="tag alt">🔄 + ${it.alts.length} תחליפים</span>` : "");
+  return `<div class="item crow" data-i="${i}">
+    <div class="top">
+      ${thumb(it.pin, it.info?.weighted, "md", title)}
+      <div class="grow">
+        <div class="nm">${esc(title)}</div>
+        <div class="mrow"><div class="sz">${meta}</div>
+          <div class="qty"><button data-a="plus" aria-label="עוד אחד">+</button><span>${it.qty}</span><button data-a="minus" aria-label="אחד פחות">−</button></div>
+          <button data-a="more" class="dots" aria-label="פעולות" title="פעולות">⋯</button></div>
+        ${chips ? `<div class="chips">${chips}</div>` : ""}
+        ${planTips(it)}
+      </div>
+    </div>
+    ${open ? drawerHtml(it, true) : ""}
+    <div class="results" data-results hidden></div>
+    <div class="results" data-alts hidden></div>
+    <div class="results" data-cmp hidden></div>
+  </div>`;
+}
 function drawerHtml(it, active) {
   return `<div class="drawer">
+      ${!PROFILE ? `<label class="cat-row">קטגוריה <select data-cat aria-label="שינוי קטגוריה">${CATS.map(([k, icon, label]) =>
+        `<option value="${k}" ${catOf(it) === k ? "selected" : ""}>${icon} ${label}</option>`).join("")}</select></label>` : ""}
       ${it.pin ? `<div class="cmp-mini" data-cmpmini>${cmpMini(it)}</div>` : ""}
       <div class="acts">
         ${it.pin ? `<button data-a="cmp"><b>📊</b>השוואת מחירים</button>` : ""}
@@ -1506,6 +1657,7 @@ function libHtml(i) {
     <div class="top">
       ${thumb(it.pin, info.weighted, "md", title)}
       <div class="grow"><div class="nm">${esc(title)}</div>${sub ? `<div class="sz">${sub}</div>` : ""}
+        ${!PROFILE && w?.chains?.length === 1 ? `<span class="tag only">רק ב${esc(w.chains[0])}</span>` : ""}
         ${w?.deal ? `<span class="dl">🏷️ ${dealLabel(w.deal)} · ב${esc(w.deal.chain)}</span>` : ""}</div>
       <button data-a="more" class="dots" aria-label="פעולות" title="פעולות">⋮</button>
       ${added ? `<button data-a="undoAdd" class="plus on" aria-label="בטל הוספה" title="נוסף לקנייה – לחצי לביטול">✓</button>`
@@ -1614,7 +1766,7 @@ function refreshWatch() {
 }
 $("#items").addEventListener("click", (e) => {
   const b = e.target.closest("[data-a]");
-  if (b?.dataset.a === "toggleLib") { state.libOpen = !state.libOpen; LS.set("gc-libOpen", state.libOpen ? "1" : ""); renderItems(); }
+  if (b?.dataset.a === "toggleLib") { state.libOpen = !state.libOpen; renderItems(); }
   if (b?.dataset.a === "allToLib" && confirm("להעביר את כל המוצרים מהקנייה הקרובה למאגר?")) {
     state.items.forEach((i) => { if (!PROFILE || (i.at || "shop") === state.screen) i.active = false; }); renderItems(); saveListSoon(); toast("הכול הועבר למאגר");
   }
@@ -1697,7 +1849,8 @@ $("#items").addEventListener("click", async (e) => {
 // CATS (display order = a walk through the store) and CAT_RULES come from the server (categories.py)
 let CATS = [], CAT_RULES = [];
 function categorize(name, weighted) {
-  const n = " " + (name || "").toLowerCase().replace(/["'`״׳]/g, (c) => (c === "'" ? "'" : "")).replace(/[-–,()]/g, " ").replace(/\s+/g, " ") + " ";
+  let n = " " + (name || "").toLowerCase().replace(/["'`״׳]/g, (c) => (c === "'" ? "'" : "")).replace(/[-–,()]/g, " ").replace(/\s+/g, " ") + " ";
+  n = n.replace(/ (ללא|בלי|דל|מופחת|ללא תוספת) סוכר/g, " ");  // "קולה ללא סוכר" is a drink, not sugar
   for (const [cat, words] of CAT_RULES) {
     // a keyword matches at a word start, also after a Hebrew prefix letter (ו/ה/ב/ל/מ/ש)
     if (words.some((w) => n.includes(" " + w) || [..."והבלמש"].some((p) => n.includes(" " + p + w)))) {
@@ -1750,7 +1903,7 @@ async function openAlts(el, it, q) {
     box.querySelector("[data-altlist]").innerHTML = el._alts.length ? el._alts.map((r, i) => `
       <label class="alt-row"><input type="checkbox" data-alti="${i}" ${chosen.has(r.item_code) ? "checked" : ""}>
         ${thumb(r.item_code, false, "sm")}
-        <div class="grow"><div style="font-size:14px">${esc(r.name)}</div><div class="m muted" style="font-size:12px">${metaTags("", r.size)}${r.chains ? r.chains.length + " רשתות" : ""}</div></div>
+        <div class="grow"><div style="font-size:14px">${esc(r.name)}</div><div class="m muted" style="font-size:12px">${metaTags("", r.size)}${r.chains ? (r.chains.length === 1 ? `<b class="only-t">רק ב${esc(r.chains[0])}</b>` : r.chains.length + " רשתות") : ""}</div></div>
         <div class="num" style="font-size:13px">${r.min != null ? range(r.min, r.max) : ""}</div></label>`).join("")
       : `<div class="muted" style="padding:6px">לא נמצא. נסי מילים אחרות.</div>`;
   } catch (err) { box.querySelector("[data-altlist]").innerHTML = `<div class="muted">${esc(err.message)}</div>`; }
@@ -1876,7 +2029,7 @@ function moveItem(ref, key) {
 }
 function planHtml(plan) {
   if (!plan) return `<div class="muted">אין תוצאה.</div>`;
-  return plan.stores.map((s) => `
+  return missingHtml(plan) + plan.stores.map((s) => `
     <div class="store">
       <div class="store-h"><span>${esc(s.label)}</span><span class="num">${money(s.subtotal)}${s.key && plan.stores.length > 1 ? `<button class="link" data-without="${esc(s.key.split(":")[0])}" title="לחשב מחדש בלי הרשת הזו (חד-פעמי)">בלי</button>` : ""}</span></div>
       ${byCategory(s.items, (it) => `
@@ -1885,22 +2038,32 @@ function planHtml(plan) {
           ${withQty(thumb(it.item_code, !it.item_code || it.item_code.length < 8, "sm", it.raw), it.qty)}
           <div class="what"><div class="a">${esc(it.raw)}${it.pin && it.item_code !== it.pin ? ` <span class="tag alt">🔄 תחליף</span>` : ""}</div>
             ${it.deal ? `<span class="deal chip-1" title="${esc(it.deal.text)}">🏷️ ${esc(it.deal.price)}${it.deal.tags[1] ? " · " + esc(it.deal.tags[1]) : ""}${it.deal.until ? " · עד " + esc(it.deal.until.slice(0, 5)) : ""}</span>` : ""}
-            ${buyMoreHtml(it)}${tipsHtml(it)}${movesHtml(it, plan, s.key)}</div>
+            ${it.upsell?.chains?.includes(s.chain) ? buyMoreHtml(it) : ""}${movesHtml(it, plan, s.key)}</div>
           <div class="num">${it.deal ? `<span class="was">${money(it.regular)}</span>` : ""}${money(it.price)}${unitHtml(it.unit)}</div>
         </div>`)}
-    </div>`).join("") + (plan.missing.length ? `<div class="store out-of-stock">
-      <div class="store-h"><span>📦 אין במלאי כאן (${plan.missing.length})</span></div>
+      ${s.key ? `<div class="worth" data-worth="${esc(s.key)}" data-wname="${esc(s.chain || "")}"></div>` : ""}
+    </div>`).join("") + produceHtml(state.lastResult?.produce);
+}
+// products the cart's stores don't sell: at the top, with substitutes (the cart's stores first, then ⭐ chains)
+function missingHtml(plan) {
+  if (!plan.missing.length) return "";
+  const n = plan.missing.length, subs = (plan.missing_items || []).filter((x) => x.subs?.length).length;
+  // 3 or more: one summary line that opens, so the cart itself stays on the screen
+  const head = n >= 3
+    ? `<summary class="store-h"><span>⚠️ ${n} מוצרים לא נמכרים כאן${subs ? ` · ל-${subs} יש תחליף` : ""}</span><span class="link oos-open">הצג</span></summary>`
+    : `<div class="store-h"><span>⚠️ לא נמכר בסופרים של העגלה (${n})</span></div>`;
+  return (n >= 3 ? `<details class="store out-of-stock top">` : `<div class="store out-of-stock top">`) + head + `
       ${(plan.missing_items || plan.missing.map((n) => ({ raw: n, qty: 1 }))).map((it) => `
         <div class="line">
           ${withQty(thumb(it.item_code, !it.item_code || it.item_code.length < 8, "sm", it.raw), it.qty)}
           <div class="what"><div class="a">${esc(it.raw)}</div>
-            ${it.chain ? `<div class="b">הכי זול באזור: ב${esc(it.chain)}</div>` : ""}
-            ${it.subs?.length ? `<div class="oos-subs"><div class="tip-h">🔁 יש כאן במקום:</div>${it.subs.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm")}
-              <div class="grow"><div>${esc(c.name)}</div><div class="muted" style="font-size:12px">${money(c.price)} · ${money(c.unit_price)} ל${esc(c.per)} · ${esc(c.chains.join(", "))}</div></div>
-              ${it.pin ? `<button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">➕ כתחליף</button>` : ""}</div>`).join("")}</div>` : ""}</div>
+            ${it.chain ? `<div class="b">${it.chains_n === 1 ? `<span class="tag only">נמכר רק ב${esc(it.chain)}</span>` : `הכי זול באזור: ב${esc(it.chain)}`}</div>` : ""}
+            ${it.subs?.length ? `<div class="oos-subs"><div class="tip-h">🔁 אפשר במקום:</div>${it.subs.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm")}
+              <div class="grow"><div>${esc(c.name)}</div><div class="muted" style="font-size:12px">${money(c.price)} · ${money(c.unit_price)} ל${esc(c.per)} · ${c.in_plan === false ? `<span class="star">⭐ </span>` : ""}${esc(c.chains.join(", "))}</div></div>
+              ${it.pin ? `<button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">🔁 להחליף</button>` : ""}</div>`).join("")}</div>` : ""}</div>
           <div class="num">${it.price != null ? money(it.price) : ""}</div>
         </div>`).join("")}
-    </div>` : "") + produceHtml(state.lastResult?.produce);
+    ` + (n >= 3 ? `</details>` : `</div>`);
 }
 // the same keys as the list and "אני בסופר": barcode, or the line's text for products by name
 const planKey = (it) => /^\d+$/.test(it.ref || "") ? it.ref.replace(/^0+/, "") : "n:" + (it.ref || it.raw);
@@ -1933,10 +2096,22 @@ function produceHtml(list) {
 }
 const BADGES = { alts: ["b-exact", "כולל תחליפים"], barcode: ["b-exact", "מוצר מדויק"], produce: ["b-produce", "לפי ק״ג"], name: ["b-approx", "משוער"], none: ["b-none", "לא נמצא"] };
 
+// "ל-8 מוצרים · 6 חסרים": the total never hides what it leaves out
+function heroCount(p) {
+  if (!p) return "";
+  const have = p.stores.reduce((a, x) => a + x.items.length, 0), miss = p.missing.length;
+  return miss ? `<div class="miss-n">ל-${have} מוצרים · <b>${miss} לא נמכרים שם</b></div>` : `<div class="m">כל ${have} המוצרים</div>`;
+}
+// "מהיום, 11:51" / "מאתמול, 08:10" / "מ-11/12"
+function whenTxt(iso) {
+  const d = new Date(iso.replace(" ", "T")); if (isNaN(d)) return "";
+  const t = d.toTimeString().slice(0, 5), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+  return days === 0 ? `מהיום, ${t}` : days === 1 ? `מאתמול, ${t}` : `מ-${d.getDate()}/${d.getMonth() + 1}`;
+}
 function renderResult() {
   const r = state.lastResult, single = r.single, split = r.split;
   const best = split ? "split" : "single";  // a split is returned only when it is cheaper
-  const note = (p) => !p ? "" : p.missing.length ? ` · ${p.missing.length} אין במלאי` : " · כל המוצרים";
+  const note = (p) => !p ? "" : p.missing.length ? ` · ${p.missing.length} לא נמכרים כאן` : " · כל המוצרים";
   const changed = [r.excluded?.length ? "מחושב בלי " + r.excluded.join(", ") : "",
                    r.moved ? (r.moved === 1 ? "מוצר אחד הועבר" : r.moved + " מוצרים הועברו") + " ידנית" : "",
                    r.fav_chosen ? `רק ${r.fav_alt.chain} · ${money(r.fav_alt.saving)} פחות על אותם מוצרים` : ""].filter(Boolean);
@@ -1953,10 +2128,11 @@ function renderResult() {
     </div>` : ""}
     <div class="hero-row">
       <div class="hero">
-        <div class="k">${r.fav_chosen ? "הבחירה שלך" : "הסל הכי זול"} · ${best === "split" ? split.stores.length + " סופרים" : esc(single?.stores[0]?.label ?? "סופר אחד")}</div>
+        <div class="k">${r.fav_chosen ? "הבחירה שלך" : "הסל הכי זול"} · ${best === "split" ? esc(split.stores.map((x) => x.chain).join(" + ")) : esc(single?.stores[0]?.label ?? "סופר אחד")}</div>
         <div class="v">${money((best === "split" ? split : single)?.total ?? 0)}</div>
-        ${best === "split" && r.savings != null ? `<div class="s" title="${esc(r.savings_vs || "")}">${r.savings >= 0 ? `חוסכת ${money(r.savings)}` : `יקר ב-${money(-r.savings)}`} מול סופר אחד</div>` : ""}
-        <div class="m">${(split || single)?.promo_savings ? "כולל " + money((split || single).promo_savings) + " ממבצעים · " : ""}${r.store_count} סניפים נבדקו${r.prices_from ? " · מחירים מ-" + esc(r.prices_from.replace("T", " ").slice(0, 16)) : ""}</div>
+        ${heroCount(best === "split" ? split : single)}
+        ${best === "split" && r.savings != null ? `<div class="s">${r.savings >= 0 ? `חוסכת ${money(r.savings)}` : `יקר ב-${money(-r.savings)}`} מול ${esc((r.savings_vs || "סופר אחד").split(" (")[0].split(" ").slice(0, 2).join(" "))}${single?.missing.length ? `<span class="m" style="font-weight:400"> (על ${single.stores[0].items.length} המוצרים שיש שם)</span>` : ""}</div>` : ""}
+        <div class="m">${(split || single)?.promo_savings ? "כולל " + money((split || single).promo_savings) + " ממבצעים · " : ""}${r.prices_from ? "מחירים " + esc(whenTxt(r.prices_from)) : ""}</div>
       </div>
     </div>
     <div class="cart-bar" id="cartBar"></div>
@@ -1972,7 +2148,7 @@ function renderResult() {
   document.querySelectorAll("[data-tab]").forEach((t) => t.onclick = () => { state.tab = t.dataset.tab; renderResult(); });
   $("#tabBody").innerHTML = tabHtml(state.tab, r) +
     (state.tab === "split" || state.tab === "single" ? `<button class="st-done" data-a="finishCart">סיימתי קניות</button>` : "");
-  renderCartBar();
+  renderCartBar(); fillWorth();
   saveLastPlan();
 }
 
@@ -1981,7 +2157,7 @@ function tabHtml(tab, r) {
   if (tab === "single") return planHtml(r.single);
   if (tab === "ranking") return `<div class="muted" style="font-size:12px;margin:6px 0">מדורג רק לפי מחיר: בכמה הסופר יקר מהזול ביותר באזור, על המוצרים שיש בו. מלאי לא משפיע על הדירוג (סופר צריך שיהיה בו לפחות חצי מהרשימה)</div>` + r.ranking.map((x, i) => `
     <div class="line"><div class="num" style="width:22px">${i + 1}</div>
-      <div class="what"><div class="a">${esc(x.label)}</div>${x.missing ? `<details class="miss"><summary class="badge b-none">${x.missing} אין במלאי ▾</summary>
+      <div class="what"><div class="a">${esc(x.label)}</div>${x.missing ? `<details class="miss"><summary class="badge b-none">${x.missing} לא נמכרים כאן ▾</summary>
         <ul>${(x.missing_items || []).map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details>` : ""}</div>
       <div class="num">${money(x.total)}<div style="font-size:11px;font-weight:600;color:${x.above_cheapest <= 10 ? "var(--good)" : "var(--muted)"}">${x.above_cheapest > 0 ? "+" + x.above_cheapest + "% מהזול" : "הכי זול"}</div>${x.missing ? `<div class="muted" style="font-size:11px;font-weight:400">בלי ${x.missing} פריטים</div>` : ""}</div></div>`).join("");
   if (tab === "matches") return r.matches.map((m) => { const [cls, txt] = BADGES[m.mode]; return `
@@ -2065,18 +2241,18 @@ document.querySelectorAll(".got").forEach(c=>{c.checked=s.includes(c.dataset.i);
 }
 
 // ---------- promotions browser ----------
-const pm = { stores: [], selected: [], offset: 0, total: 0, loaded: false, seq: 0, sort: "new", cat: "", best: false, mine: false };
+const pm = { stores: [], selected: [], offset: 0, total: 0, loaded: false, seq: 0, sort: "smart", cat: "", best: false, mine: false };
 pm.items = [];
 const pmKeep = (it) => pm.items.push(it) - 1;
 const pmInList = (it) => state.items.some((x) => x.active !== false &&
   (it.weighted ? !x.pin && x.name === it.name : x.pin === it.item_code));
 const pmSaved = () => JSON.parse(LS.get("gc-promos") || "{}");
 function pmSave() { LS.set("gc-promos", JSON.stringify({ city: $("#pmCity").value, chain: $("#pmChain").value, stores: pm.selected,
-  sort: pm.sort, cat: pm.cat, best: pm.best, mine: pm.mine })); }
+  v: 2, sort: pm.sort, cat: pm.cat, best: pm.best, mine: pm.mine })); }
 function pmInit() {
   if (pm.loaded) return; pm.loaded = true;
   const sv = pmSaved();
-  Object.assign(pm, { sort: sv.sort || "new", cat: sv.cat || "", best: !!sv.best, mine: !!sv.mine });
+  Object.assign(pm, { sort: sv.v === 2 && sv.sort || "smart", cat: sv.cat || "", best: !!sv.best, mine: !!sv.mine });
   const cities = [...new Set([...state.selectedCities, ...state.cities])];
   $("#pmCity").innerHTML = cities.map((c) => `<option ${c === sv.city ? "selected" : ""}>${esc(c)}</option>`).join("");
   const chains = state.chains.filter((c) => !c.needs_password)
@@ -2123,8 +2299,7 @@ function pmItemHtml(it) {
       ${it.better ? `<div class="pm-cmp" title="${esc(it.better.store)}">זול יותר ב${esc(it.better.chain)}: ${money(it.better.unit)}${it.qty > 1 ? ` ליח׳` : ""}</div>`
         : it.best ? `<div class="pm-cmp ok">🏆 הכי זול באזור</div>` : ""}
       ${it.pack ? `<div class="pm-cmp pack">📦 משתלם יותר: ${esc(it.pack.size || it.pack.name)} ב-${money(it.pack.price)} = ${money(it.pack.unit.value)} ל${it.pack.unit.per === "יח׳" ? "" : "-"}${esc(it.pack.unit.per)}</div>` : ""}
-      ${it.real === false ? `<div class="pm-cmp fake">לא מבצע אמיתי: ב-${esc(it.low.day)} עלה ${money(it.low.price)} בלי מבצע</div>`
-        : it.real ? `<div class="pm-cmp">✓ מבצע אמיתי</div>` : ""}</div>
+      ${it.real === false ? `<div class="pm-cmp fake">לא מבצע אמיתי: ב-${esc(it.low.day)} עלה ${money(it.low.price)} בלי מבצע</div>` : ""}</div>
     <div class="num">${it.after != null ? `<span class="was">${money(it.before)}</span>${money(it.after)}${it.weighted ? `<div class="muted" style="font-size:11px">לק״ג</div>` : ""}${pct >= 1 ? `<span class="pm-pct">‎-${pct}%</span>` : ""}` : money(it.before)}${unitHtml(it.unit)}</div>
     ${inList ? `<button class="plus on" disabled title="כבר ברשימת הקניות">✓</button>`
       : `<button class="plus" data-pmadd="${pmKeep(it)}" title="הוספה לרשימת הקניות">+</button>`}

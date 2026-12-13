@@ -348,7 +348,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(service.browse_promos(str(body.get("chain", "")), body.get("stores") or [],
                                                  str(body.get("q", "")), int(body.get("offset", 0)),
                                                  int(body.get("limit", 30)), bool(body.get("club", True)),
-                                                 cities, chains, str(body.get("sort", "new")), str(body.get("cat", "")),
+                                                 cities, chains, str(body.get("sort", "smart")), str(body.get("cat", "")),
                                                  bool(body.get("best", False)), [str(c) for c in body.get("mine") or []][:2000]))
             elif self.path == "/api/watch":
                 self._json(service.watch(body.get("codes") or [], cities, chains))

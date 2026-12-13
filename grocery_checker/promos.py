@@ -228,3 +228,26 @@ def attach(db, matches, stores: set, include_club: bool = False) -> None:
                 o.deals = deals.get((*key, o.item_code), [])
         if m.choices:
             m.choose()
+
+
+_SIZE_UNITS = {"גר": "g", "גרם": "g", "ג'": "g", "ג׳": "g", "ק\"ג": "kg", "קג": "kg", "ק״ג": "kg",
+               "מ\"ל": "ml", "מל": "ml", "מ״ל": "ml", "ליטר": "l", "ל'": "l"}
+_SIZE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:(?:-|–|עד)\s*(\d+(?:\.\d+)?)\s*)?(" +
+                      "|".join(sorted(map(re.escape, _SIZE_UNITS), key=len, reverse=True)) + r")(?![א-ת])")
+
+
+def fits_size(description: str, base_qty: float | None, base_kind: str | None) -> bool:
+    """False when the deal names package sizes and this product's size is not one of them
+    ("שימורי ירקות 300-355 גר" attached to a 550 g can). Deals that name no size always fit."""
+    if not base_qty or base_kind not in ("g", "ml"):
+        return True
+    ranges = []
+    for lo, hi, unit in _SIZE_RE.findall(description or ""):
+        u = _SIZE_UNITS[unit]
+        mult = 1000 if u in ("kg", "l") else 1
+        kind = "g" if u in ("g", "kg") else "ml"
+        if kind == base_kind:
+            ranges.append((float(lo) * mult, float(hi or lo) * mult))
+    if not ranges:
+        return True
+    return any(lo * 0.9 <= base_qty <= hi * 1.1 for lo, hi in ranges)

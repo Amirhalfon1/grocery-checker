@@ -9,6 +9,7 @@ from grocery_checker.matcher import Match
 # Rules for the split (chosen by the user):
 FAV_TOLERANCE = 0.05     # a favourite chain may cost up to 5% more per product and still get it
 MIN_STORE_SAVING = 10.0  # each extra store in a split must save at least ₪10 on the whole basket
+MISSING_ITEM = 5.0       # a product the plan's stores don't sell: bought on another trip, so it costs more than its price
 
 
 @dataclass
@@ -69,8 +70,10 @@ def comparable(plan: Plan, ref: dict[int, float]) -> float:
 def score(plan: Plan, ref: dict[int, float]) -> float:
     """What a plan is ranked by: its prices, missing products at their median price, and
     MIN_STORE_SAVING for every store beyond the first – so an extra store has to save at least
-    that much to be worth the trip."""
-    return round(plan.total + sum(ref[i] for i in plan.missing) + MIN_STORE_SAVING * max(0, len(plan.stores) - 1), 2)
+    that much to be worth the trip. Missing products also cost a trip (and MISSING_ITEM each),
+    so a split where everything is sold beats a cheap store that lacks a third of the list."""
+    trips = max(0, len(plan.stores) - 1) + (1 if plan.missing else 0)  # missing products = one more trip
+    return round(plan.total + sum(ref[i] + MISSING_ITEM for i in plan.missing) + MIN_STORE_SAVING * trips, 2)
 
 
 _MAX_COMBOS = 30000
