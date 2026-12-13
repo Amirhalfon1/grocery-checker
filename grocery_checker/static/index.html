@@ -290,6 +290,27 @@
   .scanner .bar { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: #111; color: #fff; display: flex; gap: 10px; align-items: center; }
   .scanner .bar .grow { font-size: 14px; }
   .scanner .bar button { background: #fff; color: #111; border: 0; font-weight: 600; }
+  .scanner .x { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 12px; z-index: 2; width: 44px; height: 44px;
+                border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 22px; line-height: 1; padding: 0; }
+  .scanner.paused .frame { border-color: #22c55e; }
+  .scan-card { position: absolute; inset-inline: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 3;
+               background: var(--card, #fff); color: var(--ink, #111); border-radius: 16px; padding: 14px;
+               max-height: calc(100% - 90px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .scan-card[hidden] { display: none; }
+  .scan-card .head { display: flex; gap: 12px; align-items: center; min-width: 0; }
+  .scan-card .thumb { width: 72px; height: 72px; flex: none; font-size: 30px; }
+  .scan-card .nm { font-weight: 700; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+  .scan-card .mt { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .scan-card .pr { font-weight: 700; font-size: 17px; margin-top: 4px; }
+  .scan-card .note { background: #fef3c7; color: #92400e; border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+  .scan-card .sc-qty { display: flex; align-items: center; justify-content: center; gap: 18px; }
+  .scan-card .sc-qty button { width: 44px; height: 44px; border-radius: 50%; font-size: 22px; padding: 0; }
+  .scan-card .sc-qty span { min-width: 32px; text-align: center; font-size: 20px; font-weight: 700; }
+  .scan-card .sc-acts { display: flex; gap: 8px; }
+  .scan-card .sc-acts button { flex: 1; min-height: 46px; font-size: 15px; }
+  .scan-card .skip { background: none; border: 0; color: var(--muted); font-size: 14px; padding: 6px; align-self: center; }
+  .scan-card input { width: 100%; min-height: 44px; font-size: 16px; }
+  body.ima-veg #scanBtn { display: none; }
   .toast { position: fixed; inset-inline: 16px; bottom: calc(var(--nav-h) + 80px); z-index: 50; background: var(--ink); color: #fff;
            padding: 11px 14px; border-radius: 12px; text-align: center; font-size: 14px; opacity: 0; transform: translateY(10px);
            transition: .2s; pointer-events: none; }
@@ -423,8 +444,10 @@
 <div class="zoom" id="zoom" hidden></div>
 <div class="undo" id="undo" hidden><span id="undoMsg"></span><button id="undoBtn">ביטול</button></div>
 <div class="scanner" id="scanner" hidden>
+  <button class="x" id="scanX" aria-label="סגירת הסורק">✕</button>
   <video id="scanVideo" playsinline muted autoplay></video>
   <div class="frame" id="scanFrame"></div>
+  <div class="scan-card" id="scanCard" hidden></div>
   <div class="bar"><div class="grow" id="scanMsg">כווני את הברקוד למסגרת</div><button id="scanClose">סיום</button></div>
 </div>
 
@@ -874,22 +897,88 @@ function stopScanner() {
   scan.stream?.getTracks().forEach((t) => t.stop()); scan.stream = null;
   try { scan.reader?.reset(); } catch (_) {} scan.reader = null;
   $("#scanVideo").srcObject = null; $("#scanner").hidden = true;
+  $("#scanCard").hidden = true; $("#scanner").classList.remove("paused"); scan.paused = false;
 }
 async function onScanned(code) {
-  code = String(code).replace(/\D/g, "");
+  code = String(code).replace(/\D/g, "").replace(/^0+/, "");
   const now = Date.now();
-  if (!code || code.length < 8 || scan.busy || (code === scan.last && now - scan.lastAt < 3000)) return;
+  if (!code || code.length < 7 || scan.busy || scan.paused || (code === scan.last && now - scan.lastAt < 3000)) return;
   scan.last = code; scan.lastAt = now; scan.busy = true;
   navigator.vibrate?.(80);
-  $("#scanFrame").classList.add("hit"); setTimeout(() => $("#scanFrame").classList.remove("hit"), 400);
+  pauseScan();
+  const card = $("#scanCard");
+  card.innerHTML = `<div class="mt">מחפש ${code}…</div>`; card.hidden = false;
   try {
-    const r = await fetchSuggest(code, 1);
-    if (r.length) { addSuggestion(r[0]); $("#scanMsg").textContent = "✓ " + r[0].name + " · אפשר לסרוק עוד"; }
-    else { addItem({ name: "", qty: 1, pin: code, info: null }); $("#scanMsg").textContent = `ברקוד ${code} לא נמצא באזור (נוסף בכל זאת)`; }
-  } catch (e) { $("#scanMsg").textContent = e.message; }
-  finally { scan.busy = false; }
+    const screen = PROFILE ? "shop" : undefined;
+    const [r] = await fetchSuggest(code, 1, false, screen);
+    const hit = r || null;
+    // mom: the search already looks only in her store, so its price and deal are that store's
+    scanCardHtml(code, hit, PROFILE && hit ? { shelf: hit.min, deal: hit.deal } : null);
+  } catch (e) {
+    card.innerHTML = `<div class="note">${esc(e.message)}</div><button class="skip" data-sc="next">לסרוק שוב</button>`;
+  } finally { scan.busy = false; }
 }
+function pauseScan() { scan.paused = true; $("#scanner").classList.add("paused"); try { $("#scanVideo").pause(); } catch (_) {} }
+function resumeScan(msg) {
+  $("#scanCard").hidden = true; $("#scanCard").innerHTML = "";
+  $("#scanner").classList.remove("paused"); $("#scanVideo").play().catch(() => {});
+  $("#scanMsg").textContent = msg || "כווני את הברקוד הבא למסגרת";
+  scan.lastAt = Date.now(); scan.paused = false;
+}
+function scanCardHtml(code, r, price) {
+  const card = $("#scanCard");
+  const existing = state.items.find((x) => x.pin && x.pin.replace(/^0+/, "") === code);
+  scan.pending = { code, r, existing, qty: existing?.active ? existing.qty + 1 : 1 };
+  if (!r) {
+    card.innerHTML = `<div class="head">${thumb(code, false)}<div style="min-width:0">
+        <div class="nm">${PROFILE ? "לא נמכר בחצי חינם" : "לא נמצא באזור"}</div><div class="mt">ברקוד ${code}</div></div></div>
+      <input id="scanName" placeholder="שם למוצר (לא חובה)" autocomplete="off">
+      <div class="sc-acts"><button class="primary" data-sc="list">להוסיף בכל זאת</button><button class="ghost" data-sc="next">לסרוק שוב</button></div>`;
+    return;
+  }
+  const meta = [r.brand, r.size].filter(Boolean).join(" · ");
+  const deal = price?.deal;
+  const priceHtml = !price ? "" : `<div class="pr">${money(price.shelf)} בחצי חינם</div>
+    ${deal ? `<div class="deals" style="margin-top:4px"><span class="deal">🏷️ ${esc(deal.price)}</span>${deal.until ? `<span class="deal sub">עד ${esc(deal.until.slice(0, 5))}</span>` : ""}</div>` : ""}`;
+  const note = existing ? (existing.active ? `כבר ברשימה ×${+existing.qty} – להגדיל?` : "נמצא במאגר – להעביר לרשימה?") : "";
+  const q = scan.pending.qty;
+  const main = existing?.active ? `עדכון ל-${q}` : "לרשימה";
+  const second = existing?.active ? `<button class="ghost" data-sc="next">להשאיר</button>`
+    : existing ? `<button class="ghost" data-sc="next">להשאיר במאגר</button>`
+    : PROFILE ? `<button class="ghost" data-sc="next">לא, תודה</button>` : `<button class="ghost" data-sc="lib">למאגר</button>`;
+  card.innerHTML = `<div class="head">${thumb(r.item_code || code, false, "", r.name)}<div style="min-width:0">
+      <div class="nm">${esc(r.name)}</div>${meta ? `<div class="mt">${esc(meta)}</div>` : ""}${priceHtml}</div></div>
+    ${note ? `<div class="note">${esc(note)}</div>` : ""}
+    <div class="sc-qty"><button class="ghost" data-sc="minus" aria-label="פחות">−</button><span id="scanQty">${q}</span><button class="ghost" data-sc="plus" aria-label="יותר">+</button></div>
+    <div class="sc-acts"><button class="primary" data-sc="list" id="scanMain">${main}</button>${second}</div>
+    ${!existing && !PROFILE ? `<button class="skip" data-sc="next">לא, תודה · לסרוק את הבא</button>` : ""}`;
+}
+$("#scanCard").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-sc]"); const p = scan.pending;
+  if (!b) return;
+  const a = b.dataset.sc;
+  if (a === "next") { resumeScan(); return; }
+  if (a === "plus" || a === "minus") {
+    p.qty = Math.max(1, p.qty + (a === "plus" ? 1 : -1));
+    $("#scanQty").textContent = p.qty;
+    if (p.existing?.active) $("#scanMain").textContent = `עדכון ל-${p.qty}`;
+    return;
+  }
+  const name = p.r?.name || $("#scanName")?.value.trim() || "";
+  if (p.existing) {
+    const it = p.existing;
+    it.qty = p.qty; it.active = true;
+    state.items.splice(state.items.indexOf(it), 1); state.items.unshift(it);
+  } else {
+    const it = { name, qty: p.qty, pin: p.r?.item_code || p.code, info: p.r || null, active: a !== "lib" };
+    if (PROFILE) it.at = "shop";
+    a === "lib" ? state.items.push(it) : state.items.unshift(it);
+  }
+  renderItems(); saveListSoon();
+  resumeScan(`✓ ${name || p.code} ${a === "lib" ? "נשמר במאגר" : p.existing?.active ? "עודכן ל-" + p.qty : "נוסף לרשימה"} · אפשר לסרוק עוד`);
+});
 $("#scanClose").onclick = stopScanner;
+$("#scanX").onclick = stopScanner;
 $("#scanFile").onchange = async (e) => {
   const file = e.target.files[0]; e.target.value = "";
   if (!file) return;
