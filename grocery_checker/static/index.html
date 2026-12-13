@@ -18,6 +18,10 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; }
+  html { touch-action: manipulation; overflow-x: hidden; overscroll-behavior-x: none; -webkit-text-size-adjust: 100%; }
+  body { overflow-x: hidden; }
+  html.scanning, html.scanning body { overflow: hidden; }
+  @media (max-width: 899px) { input, select, textarea { font-size: 16px !important; } }
   body { font-family: -apple-system, "Segoe UI", "Rubik", Arial, sans-serif; background: var(--bg); color: var(--ink); font-size: 15px; }
   header { position: sticky; top: 0; z-index: 20; padding: 12px 18px; padding-top: max(12px, env(safe-area-inset-top));
            background: var(--card); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
@@ -280,22 +284,23 @@
   .switch { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
   .switch input { width: 18px; height: 18px; accent-color: var(--accent); }
   .thumb img { cursor: zoom-out; }
-  /* live scanner */
-  .scanner { position: fixed; inset: 0; z-index: 60; background: #000; display: flex; flex-direction: column; }
+  /* live scanner: camera window on top, white panel below, big finish button at the thumb */
+  .scanner { position: fixed; top: 0; inset-inline: 0; height: 100vh; height: 100dvh; z-index: 60; background: var(--card);
+             display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); overscroll-behavior: contain; }
   .scanner[hidden] { display: none; }
-  .scanner video { flex: 1; width: 100%; min-height: 0; object-fit: cover; }
-  .scanner .frame { position: absolute; left: 10%; right: 10%; top: 38%; height: 22%; border: 3px solid rgba(255,255,255,.85);
-                    border-radius: 14px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; transition: border-color .15s; }
-  .scanner .frame.hit { border-color: #22c55e; }
-  .scanner .bar { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: #111; color: #fff; display: flex; gap: 10px; align-items: center; }
-  .scanner .bar .grow { font-size: 14px; }
-  .scanner .bar button { background: #fff; color: #111; border: 0; font-weight: 600; }
-  .scanner .x { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 12px; z-index: 2; width: 44px; height: 44px;
-                border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 22px; line-height: 1; padding: 0; }
-  .scanner.paused .frame { border-color: #22c55e; }
-  .scan-card { position: absolute; inset-inline: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 3;
-               background: var(--card, #fff); color: var(--ink, #111); border-radius: 16px; padding: 14px;
-               max-height: calc(100% - 90px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .scanner .cam { position: relative; flex: none; height: 38dvh; min-height: 190px; max-height: 340px; background: #000; overflow: hidden; }
+  @media (max-height: 700px) { .scanner .cam { height: 30dvh; min-height: 150px; } }
+  .scanner video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .scanner .frame { position: absolute; left: 12%; right: 12%; top: 26%; height: 48%; border: 3px solid rgba(255,255,255,.85);
+                    border-radius: 14px; box-shadow: 0 0 0 9999px rgba(0,0,0,.3); pointer-events: none; transition: border-color .15s; }
+  .scanner .frame.hit, .scanner.paused .frame { border-color: #22c55e; }
+  .scanner .panel { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .scanner .msg { font-size: 15px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+  .scanner .msg.ok { background: var(--good-soft); color: var(--good); border-radius: 10px; padding: 8px 10px; }
+  .scanner .bar { flex: none; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+  .scanner .bar button { width: 100%; min-height: 52px; font-size: 17px; font-weight: 600; background: var(--ink); color: #fff; border: 0; border-radius: 12px; }
+  .scan-card { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 12px;
+               display: flex; flex-direction: column; gap: 12px; }
   .scan-card[hidden] { display: none; }
   .scan-card .head { display: flex; gap: 12px; align-items: center; min-width: 0; }
   .scan-card .thumb { width: 72px; height: 72px; flex: none; font-size: 30px; }
@@ -444,11 +449,9 @@
 <div class="zoom" id="zoom" hidden></div>
 <div class="undo" id="undo" hidden><span id="undoMsg"></span><button id="undoBtn">ביטול</button></div>
 <div class="scanner" id="scanner" hidden>
-  <button class="x" id="scanX" aria-label="סגירת הסורק">✕</button>
-  <video id="scanVideo" playsinline muted autoplay></video>
-  <div class="frame" id="scanFrame"></div>
-  <div class="scan-card" id="scanCard" hidden></div>
-  <div class="bar"><div class="grow" id="scanMsg">כווני את הברקוד למסגרת</div><button id="scanClose">סיום</button></div>
+  <div class="cam"><video id="scanVideo" playsinline muted autoplay></video><div class="frame" id="scanFrame"></div></div>
+  <div class="panel"><div class="msg" id="scanMsg">כווני את הברקוד למסגרת</div><div class="scan-card" id="scanCard" hidden></div></div>
+  <div class="bar"><button id="scanClose">סיום סריקה</button></div>
 </div>
 
 <script>
@@ -861,7 +864,7 @@ async function startScanner() {
     toast("סריקה חיה דורשת חיבור מאובטח (https) – פותח צילום תמונה במקום");
     $("#scanFile").click(); return;
   }
-  $("#scanner").hidden = false; $("#scanMsg").textContent = "כווני את הברקוד למסגרת";
+  $("#scanner").hidden = false; document.documentElement.classList.add("scanning"); setScanMsg("כווני את הברקוד למסגרת");
   const video = $("#scanVideo");
   try {
     let detector = null;
@@ -896,7 +899,7 @@ function stopScanner() {
   clearTimeout(scan.timer);
   scan.stream?.getTracks().forEach((t) => t.stop()); scan.stream = null;
   try { scan.reader?.reset(); } catch (_) {} scan.reader = null;
-  $("#scanVideo").srcObject = null; $("#scanner").hidden = true;
+  $("#scanVideo").srcObject = null; $("#scanner").hidden = true; document.documentElement.classList.remove("scanning");
   $("#scanCard").hidden = true; $("#scanner").classList.remove("paused"); scan.paused = false;
 }
 async function onScanned(code) {
@@ -918,11 +921,12 @@ async function onScanned(code) {
     card.innerHTML = `<div class="note">${esc(e.message)}</div><button class="skip" data-sc="next">לסרוק שוב</button>`;
   } finally { scan.busy = false; }
 }
+function setScanMsg(t) { const m = $("#scanMsg"); m.textContent = t; m.classList.toggle("ok", t.startsWith("✓")); }
 function pauseScan() { scan.paused = true; $("#scanner").classList.add("paused"); try { $("#scanVideo").pause(); } catch (_) {} }
 function resumeScan(msg) {
   $("#scanCard").hidden = true; $("#scanCard").innerHTML = "";
   $("#scanner").classList.remove("paused"); $("#scanVideo").play().catch(() => {});
-  $("#scanMsg").textContent = msg || "כווני את הברקוד הבא למסגרת";
+  setScanMsg(msg || "כווני את הברקוד הבא למסגרת");
   scan.lastAt = Date.now(); scan.paused = false;
 }
 function scanCardHtml(code, r, price) {
@@ -978,7 +982,6 @@ $("#scanCard").addEventListener("click", (e) => {
   resumeScan(`✓ ${name || p.code} ${a === "lib" ? "נשמר במאגר" : p.existing?.active ? "עודכן ל-" + p.qty : "נוסף לרשימה"} · אפשר לסרוק עוד`);
 });
 $("#scanClose").onclick = stopScanner;
-$("#scanX").onclick = stopScanner;
 $("#scanFile").onchange = async (e) => {
   const file = e.target.files[0]; e.target.value = "";
   if (!file) return;
