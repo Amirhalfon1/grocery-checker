@@ -313,7 +313,11 @@
   .scan-card .sc-qty span { min-width: 32px; text-align: center; font-size: 20px; font-weight: 700; }
   .scan-card .sc-acts { display: flex; gap: 8px; }
   .scan-card .sc-acts button { flex: 1; min-height: 46px; font-size: 15px; }
-  .scan-card .skip { background: none; border: 0; color: var(--muted); font-size: 14px; padding: 6px; align-self: center; }
+  .scan-card .skip { width: 100%; min-height: 46px; font-size: 15px; background: var(--bg); border: 1px solid var(--line); color: var(--ink); }
+  .scan-card .sc-cmp { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+  .scan-card .sc-cmp .r { display: flex; gap: 8px; align-items: baseline; }
+  .scan-card .sc-cmp .r b { font-weight: 700; } .scan-card .sc-cmp .r.best b { color: var(--good); }
+  .scan-card .sc-cmp .st { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .scan-card input { width: 100%; min-height: 44px; font-size: 16px; }
   body.ima-veg #scanBtn { display: none; }
   .toast { position: fixed; inset-inline: 16px; bottom: calc(var(--nav-h) + 80px); z-index: 50; background: var(--ink); color: #fff;
@@ -952,10 +956,24 @@ function scanCardHtml(code, r, price) {
     : PROFILE ? `<button class="ghost" data-sc="next">לא, תודה</button>` : `<button class="ghost" data-sc="lib">למאגר</button>`;
   card.innerHTML = `<div class="head">${thumb(r.item_code || code, false, "", r.name)}<div style="min-width:0">
       <div class="nm">${esc(r.name)}</div>${meta ? `<div class="mt">${esc(meta)}</div>` : ""}${priceHtml}</div></div>
+    ${!PROFILE ? `<div class="sc-cmp" id="scanCmp"><div class="muted">בודק מחירים ברשתות…</div></div>` : ""}
     ${note ? `<div class="note">${esc(note)}</div>` : ""}
     <div class="sc-qty"><button class="ghost" data-sc="minus" aria-label="פחות">−</button><span id="scanQty">${q}</span><button class="ghost" data-sc="plus" aria-label="יותר">+</button></div>
     <div class="sc-acts"><button class="primary" data-sc="list" id="scanMain">${main}</button>${second}</div>
     ${!existing && !PROFILE ? `<button class="skip" data-sc="next">לא, תודה · לסרוק את הבא</button>` : ""}`;
+  if (!PROFILE) scanCompare(code, r.item_code || code);
+}
+// the 3 cheapest chains in her area for the scanned product (cheapest branch of each chain)
+async function scanCompare(code, pin) {
+  const rows = await api("/api/compare", { ...area(), codes: [pin], qty: 1, club: $("#useClub").checked }).catch(() => null);
+  const box = $("#scanCmp");
+  if (!box || scan.pending?.code !== code) return;   // she already moved on to the next product
+  if (!rows?.length) { box.innerHTML = `<div class="muted">אין מחירים ברשתות באזור</div>`; return; }
+  const low = rows[0].cost;
+  box.innerHTML = `<div class="muted" style="font-size:12px">הכי זול באזור${rows.length > 3 ? ` (3 מתוך ${rows.length} רשתות)` : ""}</div>` +
+    rows.slice(0, 3).map((x) => `<div class="r ${x.cost <= low + 0.005 ? "best" : ""}">
+      <b>${money(x.cost)}</b><span>${esc(x.chain)}</span><span class="st grow">${esc(x.store || "")}</span>
+      ${x.deal ? `<span class="deal">🏷️ ${esc(x.deal.price)}</span>` : ""}</div>`).join("");
 }
 $("#scanCard").addEventListener("click", (e) => {
   const b = e.target.closest("[data-sc]"); const p = scan.pending;
