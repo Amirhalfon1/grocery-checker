@@ -352,12 +352,47 @@
   body.ima .home-grid { grid-template-columns: 1fr; } body.ima .tile.wide { padding: 18px 16px; } body.ima .tile b { font-size: 19px; }
   body.ima .tile span { font-size: 14px; }
   #homeBtn { display: none; }
+  /* in the store: her list with this branch's prices, a cart, and the scanner at the thumb */
+  #view-store { display: none; }
+  body[data-view="store"] #view-store { display: block; }
+  .st-head { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .st-head b { font-size: 17px; } .st-head .muted { font-size: 13px; }
+  .st-sec { margin-top: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .st-sec > .h, .st-sec > summary { padding: 10px 14px; font-weight: 700; font-size: 15px; display: flex; gap: 6px; align-items: center; }
+  .st-sec > summary { cursor: pointer; list-style: none; } .st-sec > summary::-webkit-details-marker { display: none; }
+  .st-sec .cat { padding: 6px 14px 2px; font-size: 12px; color: var(--muted); }
+  .st-row { display: flex; gap: 10px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--line); }
+  .st-row .ck { width: 26px; height: 26px; flex: none; accent-color: var(--accent); }
+  .st-row .nm { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+  .st-row .why { font-size: 12px; color: var(--bad); margin-top: 2px; }
+  .st-row .pr { margin-inline-start: auto; text-align: left; font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .st-row .pr .deal { display: block; width: max-content; margin-inline-start: auto; }
+  .st-row.got { opacity: .5; } .st-row.got .nm { text-decoration: line-through; }
+  .st-row .tag { font-size: 11px; color: var(--accent); }
+  .st-bar { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px); z-index: 15; margin-top: 14px;
+            display: flex; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+            padding: 10px 10px 10px 14px; box-shadow: 0 6px 18px rgba(16,24,40,.12); }
+  .st-bar .tot b { font-size: 18px; } .st-bar .tot div { font-size: 12px; color: var(--muted); }
+  .st-bar .scan { margin-inline-start: auto; min-height: 52px; padding: 0 20px; font-size: 17px; border-radius: 12px; }
+  .st-done { width: 100%; min-height: 50px; margin-top: 14px; font-size: 16px; font-weight: 600; }
+  .st-pick { display: flex; flex-direction: column; gap: 12px; }
+  .st-pick .near { text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 14px; }
+  .st-pick .near b { display: block; font-size: 18px; margin: 6px 0 2px; }
+  .st-pick .near button { width: 100%; min-height: 50px; margin-top: 14px; font-size: 16px; }
+  .st-list { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .st-list button { display: flex; width: 100%; gap: 8px; align-items: baseline; text-align: start; border: 0; border-top: 1px solid var(--line);
+                    border-radius: 0; padding: 13px 14px; font-size: 15px; background: none; }
+  .st-list button:first-child { border-top: 0; } .st-list .d { margin-inline-start: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .sc-warn { background: var(--bad-soft); color: var(--bad); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+  .sc-good { background: var(--good-soft); color: var(--good); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+  body.ima [data-home="store"] { display: none; }
 
   @media (max-width: 899px) {
     main { padding: 12px 12px calc(var(--nav-h) + env(safe-area-inset-bottom) + 20px); }
     main > section { display: none; }
     body[data-view="list"] #view-list, body[data-view="results"] #view-results,
     body[data-view="promos"] #view-promos { display: block; }
+    body[data-view="store"] #view-store { display: block; }
     #promosToggle { display: none; }
   }
   @media (min-width: 900px) {
@@ -369,13 +404,18 @@
     body.promos-open #view-promos { display: block; } body.promos-open #view-results { display: none; }
     body[data-view="home"] main { display: block; max-width: 560px; margin: 0 auto; }
     body[data-view="home"] #view-list, body[data-view="home"] #view-results, body[data-view="home"] #view-promos { display: none !important; }
+    body[data-view="store"] main { display: block; max-width: 640px; margin: 0 auto; }
+    body[data-view="store"] #view-list, body[data-view="store"] #view-results, body[data-view="store"] #view-promos { display: none !important; }
+    .st-bar { bottom: 16px; }
     body:not([data-view="home"]) #homeBtn { display: inline-block; }
     .calc-bar { bottom: 16px; }
     .toast { inset-inline: auto; left: 50%; transform: translate(-50%, 10px); bottom: 30px; }
     .toast.show { transform: translate(-50%, 0); }
   }
 .veg-got { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
-.line:has(.veg-got:checked) { opacity: .45; } .line:has(.veg-got:checked) .a { text-decoration: line-through; }
+#tabBody .got, .produce-sec .got { width: 24px; height: 24px; flex: none; accent-color: var(--accent); }
+#tabBody .line:has(.got:checked) { opacity: .45; } #tabBody .line:has(.got:checked) .a { text-decoration: line-through; }
+.cart-bar { margin-top: 10px; background: var(--accent-soft); color: var(--accent); border-radius: 12px; padding: 9px 12px; font-size: 14px; }
 </style>
 </head>
 <body data-view="home">
@@ -425,6 +465,7 @@
   </section>
 
   <section id="view-home"></section>
+  <section id="view-store"></section>
 
   <section id="view-list">
     <div class="card">
@@ -471,7 +512,7 @@
 <nav class="bottom-nav">
   <button data-nav="home" class="on"><b>🏠</b>בית</button>
   <button data-nav="list"><b>📝</b>רשימה</button>
-  <button data-nav="results"><b>💰</b>תוצאות</button>
+  <button data-nav="results"><b>🛒</b>עגלה</button>
   <button data-nav="promos"><b>🏷️</b>מבצעים</button>
 </nav>
 <div class="toast" id="toast"></div>
@@ -651,15 +692,16 @@ function renderHome() {
     return;
   }
   const lp = lastPlanMeta();
+  const got = Object.keys(cart().got).length;
   const lpText = !lp ? "עוד לא חישבת סל"
-    : `${money(lp.total)}${lp.savings > 0 ? ` · חיסכון ${money(lp.savings)}` : ""} · ${dayLabel(lp.at)}`;
+    : `${money(lp.total)}${got ? ` · ${got} בעגלה` : lp.savings > 0 ? ` · חיסכון ${money(lp.savings)}` : ""} · ${dayLabel(lp.at)}`;
   el.innerHTML = `<div class="home-hi"><b>${hi}</b><div>${esc($("#setSummary").textContent || "")}</div></div>
     <div class="home-grid">
       <button class="tile wide main" data-home="scan"><span class="ic">📷</span><div><b>סריקת מוצר</b><br><span>להוסיף לרשימה או לבדוק מחיר</span></div></button>
       <button class="tile" data-home="list"><span class="ic">📝</span><b>רשימת הקניות</b><span>${items(active())}</span></button>
-      <button class="tile" data-home="last"><span class="ic">🛒</span><b>הסל האחרון</b><span>${lpText}</span></button>
+      <button class="tile" data-home="last"><span class="ic">🛒</span><b>עגלה</b><span>${lpText}</span></button>
       <button class="tile" data-home="promos"><span class="ic">🏷️</span><b>מבצעים</b><span>${deals ? `<span class="hot">${deals} מוצרים שלך במבצע</span>` : "מבצעים בסניפים באזור"}</span></button>
-      <button class="tile" data-home="soon"><span class="soon">בקרוב</span><span class="ic">🏪</span><b>אני בסופר</b><span>מחיר ומבצע בסניף שלי</span></button>
+      <button class="tile" data-home="store"><span class="ic">🏪</span><b>אני בסופר</b><span>${storeTileText()}</span></button>
       <button class="tile wide" data-home="soon"><span class="soon">בקרוב</span><span class="ic">🧾</span><div><b>האם אני קונה בזול?</b><br><span>להעלות קבלה ולהשוות</span></div></button>
     </div>`;
 }
@@ -668,10 +710,231 @@ function dayLabel(t) {
   const days = Math.round((today - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
   return days <= 0 ? "היום" : days === 1 ? "אתמול" : days < 7 ? "יום " + "אבגדהוש"[d.getDay()] + "׳" : d.getDate() + "/" + (d.getMonth() + 1);
 }
+// ---------- in the store ----------
+const STORE_TTL = 4 * 3600e3;  // after 4 hours she is probably not in the same store anymore: ask again
+const st = { stores: null, prices: {}, pricesKey: "", loading: false };
+const curStore = () => { try { const x = JSON.parse(LS.get("gc-store") || "null"); return x && Date.now() - x.at < STORE_TTL ? x : null; } catch { return null; } };
+// the cart: the basket she's shopping with + what she already took. One for all devices (saved on the server).
+state.cartData = (() => { try { return JSON.parse(LS.get("gc-cartdata") || "null") || {}; } catch { return {}; } })();
+const cart = () => ({ got: {}, extra: [], ...state.cartData.cart });
+let cartTimer;
+function syncCart() {
+  LS.set("gc-cartdata", JSON.stringify(state.cartData));
+  if (PROFILE) return;
+  clearTimeout(cartTimer);
+  cartTimer = setTimeout(() => api("/api/cart", { cart: state.cartData }).catch(() => {}), 800);
+}
+const saveCart = (c) => { state.cartData.cart = c; syncCart(); };
+async function loadCart() {
+  if (PROFILE) return;
+  try {
+    const d = await fetch("/api/cart").then((r) => r.json());
+    if (d && (d.plan || d.cart)) state.cartData = d;
+    else if (state.cartData.plan || state.cartData.cart) syncCart();  // first time: move this device's cart up
+  } catch (_) {}
+}
+const itKey = (it) => it.pin ? it.pin.replace(/^0+/, "") : "n:" + (it.name || "");
+function storeTileText() {
+  const s = curStore(), c = cart(), n = Object.keys(c.got).length;
+  return s ? `${esc(s.chain_name)} ${esc(s.name)}${n ? ` · ${n} בעגלה` : ""}` : "הרשימה עם המחירים בסניף";
+}
+function openStore() {
+  go("store");
+  if (curStore()) renderStore(); else pickStore();
+}
+async function loadStores() {
+  if (!st.stores) st.stores = await api("/api/near_stores", area());
+  return st.stores;
+}
+function distKm(a, b) {
+  const r = (x) => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lon - a.lon);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+const distTxt = (d) => d == null ? "" : d < 1 ? Math.round(d * 1000 / 10) * 10 + " מ׳" : d.toFixed(1) + " ק״מ";
+// the phone's location stays on the phone: the distances are worked out here
+function myPosition() {
+  return new Promise((res) => {
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lon: p.coords.longitude }),
+      () => res(null), { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 });
+  });
+}
+async function pickStore(manual = false) {
+  const el = $("#view-store");
+  el.innerHTML = `<div class="st-pick"><div class="near"><span style="font-size:28px">📍</span><b>מאתרת את הסניף…</b><div class="muted">צריך לאשר גישה למיקום</div></div></div>`;
+  let stores, pos = null;
+  try { [stores, pos] = await Promise.all([loadStores(), manual ? null : myPosition()]); }
+  catch (e) { el.innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
+  if (pos) stores = stores.map((s) => ({ ...s, d: s.lat != null ? distKm(pos, s) : null }))
+    .sort((a, b) => (a.d ?? 1e9) - (b.d ?? 1e9));
+  const near = pos && stores[0]?.d != null && stores[0].d < 1.5 ? stores[0] : null;
+  const row = (s) => `<button data-pick="${s.chain}:${s.store_id}"><b>${esc(s.chain_name)}</b> ${esc(s.name)}<span class="d">${distTxt(s.d)}</span></button>`;
+  const chains = [...new Map(stores.map((s) => [s.chain, s.chain_name])).entries()].sort((a, b) => a[1].localeCompare(b[1], "he"));
+  el.innerHTML = `<div class="st-pick">
+    ${near ? `<div class="near"><span style="font-size:28px">📍</span><b>את ב${esc(near.chain_name)} ${esc(near.name)}?</b>
+        <div class="muted">${esc(near.address)}${near.address ? " · " : ""}${distTxt(near.d)} ממך</div>
+        <button class="primary" data-pick="${near.chain}:${near.store_id}">כן, נכנסים</button></div>`
+      : `<div class="near"><span style="font-size:28px">🏪</span><b>באיזה סניף את?</b><div class="muted">${pos ? "לא מצאתי סניף צמוד אלייך" : "בלי מיקום – בחירה מהרשימה"}</div></div>`}
+    ${pos ? `<div class="muted">${near ? "או סניף אחר קרוב:" : "הסניפים הקרובים:"}</div>
+      <div class="st-list">${stores.filter((s) => s !== near && s.d != null).slice(0, 4).map(row).join("")}</div>` : ""}
+    <div class="muted">בחירה לפי רשת:</div>
+    <select id="stChain"><option value="">רשת…</option>${chains.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select>
+    <div class="st-list" id="stChainList" hidden></div>
+  </div>`;
+  $("#stChain").onchange = (e) => {
+    const box = $("#stChainList"), list = stores.filter((s) => s.chain === e.target.value);
+    box.hidden = !list.length; box.innerHTML = list.map((s) => row(s).replace("</span></button>", `</span></button>`)).join("");
+  };
+  el.onclick = (e) => {
+    const b = e.target.closest("[data-pick]"); if (!b) return;
+    const s = stores.find((x) => `${x.chain}:${x.store_id}` === b.dataset.pick);
+    LS.set("gc-store", JSON.stringify({ chain: s.chain, store_id: s.store_id, chain_name: s.chain_name, name: s.name, address: s.address, at: Date.now() }));
+    st.pricesKey = ""; el.onclick = null; renderStore();
+  };
+}
+// prices in this branch for everything on the list (and whatever she scanned)
+async function storePrices(codes) {
+  const s = curStore(); if (!s) return {};
+  const items = codes.map((c) => ({ code: c, qty: state.items.find((i) => i.pin && itKey(i) === c)?.qty || 1 }));
+  const r = await api("/api/store_prices", { ...area(), chain: s.chain, store_id: s.store_id, items, club: $("#useClub").checked });
+  Object.assign(st.prices, r); return r;
+}
+// what the last basket says about this branch: items it puts here, and items it puts in another store
+function planHere() {
+  const s = curStore(), p = state.lastResult && (state.lastResult.split || state.lastResult.single);
+  if (!s || !p?.stores?.some((x) => x.key === `${s.chain}:${s.store_id}`)) return null;
+  const at = {};
+  p.stores.forEach((x) => x.items.forEach((it) => { if (it.pin) at[it.pin.replace(/^0+/, "")] = x; }));
+  return { key: `${s.chain}:${s.store_id}`, at };
+}
+async function renderStore() {
+  const s = curStore(); if (!s) return pickStore();
+  const el = $("#view-store");
+  const list = state.items.filter((i) => i.active !== false);
+  const codes = list.filter((i) => i.pin).map(itKey);
+  const key = `${s.chain}:${s.store_id}|${codes.join(",")}`;
+  if (st.pricesKey !== key) {
+    st.pricesKey = key; st.prices = {};
+    el.innerHTML = `<div class="st-head"><div class="grow"><b>${esc(s.chain_name)} ${esc(s.name)}</b></div></div><div class="card" style="margin-top:14px">בודקת מחירים בסניף…</div>`;
+    try { await storePrices(codes); } catch (e) { toast(e.message); }
+    if (st.pricesKey !== key) return;
+  }
+  const c = cart(), plan = planHere();
+  const here = [], skip = [];
+  list.forEach((it) => {
+    const k = itKey(it), p = it.pin ? st.prices[k] : null;
+    const other = plan && it.pin && plan.at[k] && plan.at[k].key !== plan.key ? plan.at[k] : null;
+    const why = !it.pin ? "" : !p || p.shelf == null ? "לא נמכר בסניף הזה"
+      : p.pricey ? `יקר ב-${Math.round((p.cost / p.area.cost - 1) * 100)}% · ב${p.area.chain} ${money(p.area.cost)}`
+      : other ? `לפי הסל: ב${other.chain}` : "";
+    (why && !c.got[k] ? skip : here).push({ it, k, p, why, inPlan: plan && it.pin && plan.at[k]?.key === plan.key });
+  });
+  const extras = c.extra || [];
+  const row = ({ it, k, p, why, inPlan }) => `<label class="st-row ${c.got[k] ? "got" : ""}">
+      <input type="checkbox" class="ck" data-got="${esc(k)}" ${c.got[k] ? "checked" : ""}>
+      ${thumb(it.pin || "", it.info?.weighted, "sm", it.info?.name || it.name)}
+      <div style="min-width:0"><div class="nm">${esc(it.info?.name || it.name)}${it.qty !== 1 ? ` <b>×${+it.qty}</b>` : ""}</div>
+        ${inPlan ? `<div class="tag">📍 לפי הסל</div>` : ""}${why ? `<div class="why">${esc(why)}</div>` : ""}</div>
+      <div class="pr">${p?.cost != null ? money(p.cost) : "—"}${p?.deal ? `<span class="deal">🏷️ ${esc(p.deal.price)}</span>` : ""}${p?.unit ? unitHtml(p.unit) : ""}</div></label>`;
+  const byCat = (rows) => {
+    const g = {}; rows.forEach((r) => (g[catOf(r.it)] ||= []).push(r));
+    return catOrder().filter(([k]) => g[k]).map(([k, icon, label]) => `<div class="cat">${icon} ${label}</div>` + g[k].map(row).join("")).join("");
+  };
+  const tot = Object.values(c.got).reduce((a, x) => a + (x.cost || 0), 0);
+  const est = here.reduce((a, r) => a + (r.p?.cost || 0), 0) + extras.reduce((a, x) => a + (c.got[x.k]?.cost || 0), 0);
+  const n = Object.keys(c.got).length, all = here.length + extras.length;
+  el.innerHTML = `<div class="st-head"><span style="font-size:24px">🏪</span><div class="grow"><b>${esc(s.chain_name)} ${esc(s.name)}</b>
+      <div class="muted">${esc(s.address || "")}</div></div><button class="link" data-st="change">החלפה</button></div>
+    <div class="st-sec"><div class="h">🛒 לקנות כאן <span class="muted">(${here.length})</span></div>
+      ${here.length ? byCat(here) : `<div class="st-row muted">אין מוצרים ברשימה. אפשר לסרוק מוצרים מהמדף.</div>`}</div>
+    ${extras.length ? `<div class="st-sec"><div class="h">📷 נוספו בסריקה <span class="muted">(${extras.length})</span></div>
+      ${extras.map((x) => `<label class="st-row got"><input type="checkbox" class="ck" data-got="${esc(x.k)}" checked>
+        ${thumb(x.k, false, "sm", x.name)}<div style="min-width:0"><div class="nm">${esc(x.name)}${x.qty !== 1 ? ` <b>×${+x.qty}</b>` : ""}</div></div>
+        <div class="pr">${c.got[x.k]?.cost != null ? money(c.got[x.k].cost) : "—"}</div></label>`).join("")}</div>` : ""}
+    ${skip.length ? `<details class="st-sec"><summary>⚠️ לא כדאי כאן <span class="muted">(${skip.length})</span> <span class="muted" style="margin-inline-start:auto;font-weight:400">›</span></summary>
+      ${skip.map(row).join("")}</details>` : ""}
+    <button class="st-done" data-st="done">סיימתי קניות</button>
+    <div class="st-bar"><div class="tot"><b>${money(tot)}</b><div>${n} מתוך ${all} בעגלה · צפי ${money(est)}</div></div>
+      <button class="primary scan" data-st="scan">📷 סריקה</button></div>`;
+}
+$("#view-store").addEventListener("change", (e) => {
+  const k = e.target.dataset?.got; if (k == null) return;
+  const c = cart();
+  if (e.target.checked) {
+    const it = state.items.find((i) => itKey(i) === k), p = st.prices[k];
+    c.got[k] = { cost: p?.cost ?? null, qty: it?.qty || 1 };
+  } else {
+    delete c.got[k]; c.extra = (c.extra || []).filter((x) => x.k !== k);
+  }
+  saveCart(c); renderStore();
+});
+$("#view-store").addEventListener("click", (e) => {
+  const a = e.target.closest("[data-st]")?.dataset.st; if (!a) return;
+  if (a === "change") { LS.set("gc-store", ""); pickStore(); }
+  else if (a === "scan") { scan.mode = "store"; startScanner(); }
+  else if (a === "done") finishShopping();
+});
+// "סיימתי קניות": what she took goes to the library, what she didn't stays on the list
+function finishShopping() {
+  const c = cart(), keys = new Set(Object.keys(c.got));
+  const took = state.items.filter((i) => i.active !== false && keys.has(itKey(i)));
+  const left = state.items.filter((i) => i.active !== false && !keys.has(itKey(i))).length;
+  if (!keys.size) { if (!confirm("לא סימנת שום מוצר. לצאת מהסופר?")) return; }
+  else if (!confirm(`${took.length + (c.extra || []).length} מוצרים שלקחת יעברו למאגר${left ? `, ${left} נשארים ברשימה` : ""}. לסיים?`)) return;
+  took.forEach((i) => { i.active = false; });
+  saveCart({ got: {}, extra: [] }); LS.set("gc-store", "");
+  renderItems(); saveListSoon(); if (state.lastResult) renderResult(); go("home");
+  toast(keys.size ? `סיימת · ${money(Object.values(c.got).reduce((a, x) => a + (x.cost || 0), 0))} בעגלה` : "יצאת מהסופר");
+}
+// the scan card inside the store: this branch's price, the area's cheapest, and "לקחתי"
+function storeScanCard(code, r, p) {
+  const card = $("#scanCard"), c = cart();
+  const k = (r?.item_code || code).replace(/^0+/, "");
+  const existing = state.items.find((x) => x.pin && itKey(x) === k);
+  scan.pending = { code, r, existing, qty: existing?.active ? existing.qty : 1, k, p };
+  const name = r?.name || existing?.info?.name || existing?.name || "";
+  const meta = r ? [r.brand, r.size].filter(Boolean).join(" · ") : "ברקוד " + code;
+  const s = curStore();
+  const price = !p || p.shelf == null ? `<div class="pr" style="color:var(--bad)">לא נמכר ב${esc(s.chain_name)} ${esc(s.name)}</div>`
+    : `<div class="pr">${money(p.shelf)} <span class="mt" style="font-weight:400">${p.unit ? `· ${money(p.unit.value)} ל-${esc(p.unit.per)}` : ""}</span></div>
+       ${p.deal ? `<div class="deals"><span class="deal">🏷️ מבצע כאן: ${esc(p.deal.price)}</span>${p.deal.until ? `<span class="deal sub">עד ${esc(p.deal.until.slice(0, 5))}</span>` : ""}</div>` : ""}`;
+  const cmp = !p?.area || p.shelf == null ? ""
+    : p.pricey ? `<div class="sc-warn">יקר ב-${Math.round((p.cost / p.area.cost - 1) * 100)}% · ב${esc(p.area.chain)} ${esc(p.area.store)} ${money(p.area.cost)}</div>`
+    : p.cost <= p.area.cost + 0.005 ? `<div class="sc-good">✓ המחיר הכי זול באזור</div>`
+    : `<div class="mt">הכי זול באזור: ${money(p.area.cost)} ב${esc(p.area.chain)}</div>`;
+  const note = c.got[k] ? "כבר בעגלה" : existing?.active ? `ברשימה ×${+existing.qty}` : existing ? "נמצא במאגר" : "";
+  card.innerHTML = `<div class="head">${thumb(k, false, "", name)}<div style="min-width:0">
+      <div class="nm">${esc(name || "מוצר לא מוכר")}</div><div class="mt">${esc(meta)}</div>${price}</div></div>
+    ${cmp}${note ? `<div class="note">${esc(note)}</div>` : ""}
+    <div class="sc-qty"><button class="ghost" data-sc="minus" aria-label="פחות">−</button><span id="scanQty">${scan.pending.qty}</span><button class="ghost" data-sc="plus" aria-label="יותר">+</button></div>
+    <div class="sc-acts"><button class="primary" data-sc="took" style="flex:1.4">לקחתי ✓</button>
+      ${existing?.active ? "" : `<button class="ghost" data-sc="list">לרשימה</button>`}${existing ? "" : `<button class="ghost" data-sc="lib">למאגר</button>`}</div>
+    <button class="skip" data-sc="next">רק בדקתי · לסרוק את הבא</button>`;
+}
+function tookScanned() {
+  const p = scan.pending, c = cart();
+  const name = p.r?.name || p.existing?.info?.name || p.existing?.name || p.code;
+  let it = p.existing;
+  if (!it) {  // something not on the list: it goes to the library, so next time it's there
+    it = { name, qty: p.qty, pin: p.r?.item_code || p.code, info: p.r || null, active: false };
+    state.items.push(it); renderItems(); saveListSoon();
+    c.extra = [...(c.extra || []).filter((x) => x.k !== p.k), { k: p.k, name, qty: p.qty }];
+  } else if (it.active !== false && it.qty !== p.qty) { it.qty = p.qty; renderItems(); saveListSoon(); }
+  else if (it.active === false) c.extra = [...(c.extra || []).filter((x) => x.k !== p.k), { k: p.k, name, qty: p.qty }];
+  const unitCost = p.p?.shelf != null ? (p.qty === (p.p.qty || 1) ? p.p.cost : p.p.shelf * p.qty) : null;
+  c.got[p.k] = { cost: unitCost != null ? Math.round(unitCost * 100) / 100 : null, qty: p.qty };
+  saveCart(c);
+  const tot = Object.values(c.got).reduce((a, x) => a + (x.cost || 0), 0);
+  resumeScan(`✓ ${name} בעגלה · סה״כ ${money(tot)}`);
+}
+
 // the last calculated basket is kept on this device, so it opens as it was, without calculating again
 function saveLastPlan() {
   if (PROFILE || !state.lastResult) return;
-  try { LS.set("gc-last-plan", JSON.stringify({ at: state.lastAt || Date.now(), r: state.lastResult, base: state.baseTotal, tab: state.tab })); } catch (_) {}
+  const plan = { at: state.lastAt || Date.now(), r: state.lastResult, base: state.baseTotal, tab: state.tab };
+  if (JSON.stringify(plan) === JSON.stringify(state.cartData.plan)) return;
+  state.cartData.plan = plan; syncCart();
 }
 function lastPlanMeta() {
   const r = state.lastResult; if (!r) return null;
@@ -680,18 +943,21 @@ function lastPlanMeta() {
 }
 function loadLastPlan() {
   try {
-    const x = JSON.parse(LS.get("gc-last-plan") || "null"); if (!x?.r) return;
+    let x = state.cartData.plan;
+    if (!x) { x = JSON.parse(LS.get("gc-last-plan") || "null"); if (x?.r) { state.cartData.plan = x; syncCart(); } }
+    if (!x?.r) return;
     state.lastResult = x.r; state.baseTotal = x.base; state.lastAt = x.at; state.tab = x.tab || (x.r.split ? "split" : "single");
     renderResult();
   } catch (_) {}
 }
 $("#view-home").addEventListener("click", (e) => {
   const a = e.target.closest("[data-home]")?.dataset.home; if (!a) return;
-  if (a === "scan") { if (PROFILE) imaScreen("shop"); startScanner(); }
+  if (a === "scan") { if (PROFILE) imaScreen("shop"); scan.mode = ""; startScanner(); }
   else if (a === "list") go("list");
   else if (a === "veg" || a === "shop") { imaScreen(a); go("list"); }
   else if (a === "promos") { go("promos"); pmInit(); if (!isMobile()) document.body.classList.add("promos-open"); }
   else if (a === "last") { if (state.lastResult) go("results"); else { go("list"); toast("עוד לא חישבת סל – לחצי על ״חשב את הסל הזול ביותר״"); } }
+  else if (a === "store") openStore();
   else if (a === "soon") toast("בקרוב 🙂");
 });
 const isMobile = () => matchMedia("(max-width: 899px)").matches;
@@ -699,6 +965,7 @@ const openSettings = (on) => document.body.classList.toggle("settings-open", on)
 $("#setBtn").onclick = () => openSettings(true);
 $("#setClose").onclick = $("#setShade").onclick = () => openSettings(false);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") openSettings(false); });
+document.addEventListener("click", (e) => { if (e.target.closest('[data-a="finishCart"]')) finishShopping(); });
 
 // ---------- list <-> text (same format as shopping_list.txt) ----------
 function parseText(text) {
@@ -949,7 +1216,7 @@ async function addBarcode(code) {
 }
 
 // ---------- barcode from photo ----------
-$("#scanBtn").onclick = () => startScanner();
+$("#scanBtn").onclick = () => { scan.mode = ""; startScanner(); };
 
 // ---------- live barcode scanner ----------
 const scan = { stream: null, reader: null, timer: null, last: "", lastAt: 0, busy: false };
@@ -1007,6 +1274,14 @@ async function onScanned(code) {
   card.innerHTML = `<div class="mt">מחפש ${code}…</div>`; card.hidden = false;
   try {
     const screen = PROFILE ? "shop" : undefined;
+    if (scan.mode === "store") {
+      const [[r], sp] = await Promise.all([fetchSuggest(code, 1, false).catch(() => []), storePrices([code]).catch(() => ({}))]);
+      const k = (r?.item_code || code).replace(/^0+/, "");
+      let p = sp[code] || sp[k];
+      if (!p && r?.item_code) p = (await storePrices([k]).catch(() => ({})))[k];
+      storeScanCard(code, r || null, p || null);
+      return;
+    }
     const [r] = await fetchSuggest(code, 1, false, screen);
     const hit = r || null;
     // mom: the search already looks only in her store, so its price and deal are that store's
@@ -1070,9 +1345,11 @@ $("#scanCard").addEventListener("click", (e) => {
   if (!b) return;
   const a = b.dataset.sc;
   if (a === "next") { resumeScan(); return; }
+  if (a === "took") { tookScanned(); return; }
   if (a === "plus" || a === "minus") {
     p.qty = Math.max(1, p.qty + (a === "plus" ? 1 : -1));
     $("#scanQty").textContent = p.qty;
+    if (scan.mode === "store") return;
     if (p.existing?.active) $("#scanMain").textContent = `עדכון ל-${p.qty}`;
     return;
   }
@@ -1089,7 +1366,11 @@ $("#scanCard").addEventListener("click", (e) => {
   renderItems(); saveListSoon();
   resumeScan(`✓ ${name || p.code} ${a === "lib" ? "נשמר במאגר" : p.existing?.active ? "עודכן ל-" + p.qty : "נוסף לרשימה"} · אפשר לסרוק עוד`);
 });
-$("#scanClose").onclick = () => { stopScanner(); if (document.body.dataset.view === "home") renderHome(); };
+$("#scanClose").onclick = () => {
+  stopScanner(); const v = document.body.dataset.view;
+  if (scan.mode === "store") { scan.mode = ""; if (v === "store") renderStore(); }
+  if (v === "home") renderHome();
+};
 $("#scanFile").onchange = async (e) => {
   const file = e.target.files[0]; e.target.value = "";
   if (!file) return;
@@ -1530,6 +1811,8 @@ const favDismissed = () => { try { return JSON.parse(LS.get("gc-fav-dismissed") 
 async function runPlan() {
   document.body.classList.remove("promos-open");
   if (!state.items.some((i) => i.active !== false)) { toast("אין מוצרים בקנייה הקרובה. הוסיפי מהמאגר עם ➕"); return; }
+  const marked = Object.keys(cart().got).length;
+  if (marked && !confirm(`יש עגלה פתוחה עם ${marked} מוצרים מסומנים. לחשב מחדש? הסימונים יישמרו.`)) return;
   $("#planBtn").disabled = true; $("#planBtn").textContent = "מחשב…";
   $("#out").classList.add("busy");
   if (state.lastResult) toast("מחשב מחדש…");
@@ -1598,6 +1881,7 @@ function planHtml(plan) {
       <div class="store-h"><span>${esc(s.label)}</span><span class="num">${money(s.subtotal)}${s.key && plan.stores.length > 1 ? `<button class="link" data-without="${esc(s.key.split(":")[0])}" title="לחשב מחדש בלי הרשת הזו (חד-פעמי)">בלי</button>` : ""}</span></div>
       ${byCategory(s.items, (it) => `
         <div class="line">
+          <input type="checkbox" class="got" data-cart="${esc(planKey(it))}" data-cost="${it.price}" ${cart().got[planKey(it)] ? "checked" : ""} aria-label="לקחתי">
           ${withQty(thumb(it.item_code, !it.item_code || it.item_code.length < 8, "sm", it.raw), it.qty)}
           <div class="what"><div class="a">${esc(it.raw)}${it.pin && it.item_code !== it.pin ? ` <span class="tag alt">🔄 תחליף</span>` : ""}</div>
             ${it.deal ? `<span class="deal chip-1" title="${esc(it.deal.text)}">🏷️ ${esc(it.deal.price)}${it.deal.tags[1] ? " · " + esc(it.deal.tags[1]) : ""}${it.deal.until ? " · עד " + esc(it.deal.until.slice(0, 5)) : ""}</span>` : ""}
@@ -1618,20 +1902,31 @@ function planHtml(plan) {
         </div>`).join("")}
     </div>` : "") + produceHtml(state.lastResult?.produce);
 }
-const vegGot = () => { try { return JSON.parse(localStorage.getItem("gc-veg-got") || "[]"); } catch { return []; } };
+// the same keys as the list and "אני בסופר": barcode, or the line's text for products by name
+const planKey = (it) => /^\d+$/.test(it.ref || "") ? it.ref.replace(/^0+/, "") : "n:" + (it.ref || it.raw);
+const produceKey = (it) => { const li = state.items.find((i) => i.name === it.raw || (i.pin && it.item_code && itKey(i) === it.item_code.replace(/^0+/, ""))); return li ? itKey(li) : "n:" + it.raw; };
 document.addEventListener("change", (e) => {
-  if (!e.target.matches?.("[data-veg]")) return;
-  const got = new Set(vegGot()), n = e.target.dataset.veg;
-  e.target.checked ? got.add(n) : got.delete(n);
-  localStorage.setItem("gc-veg-got", JSON.stringify([...got]));
+  if (!e.target.matches?.("[data-cart]")) return;
+  const c = cart(), k = e.target.dataset.cart;
+  if (e.target.checked) c.got[k] = { cost: e.target.dataset.cost ? +e.target.dataset.cost : null, qty: 1 };
+  else delete c.got[k];
+  saveCart(c); renderCartBar();
 });
+// progress at the top of the cart and "סיימתי קניות" at the bottom
+function renderCartBar() {
+  const box = $("#cartBar"); if (!box) return;
+  const c = cart(), n = Object.keys(c.got).length;
+  const all = document.querySelectorAll("#tabBody [data-cart]").length;
+  const tot = Object.values(c.got).reduce((a, x) => a + (x.cost || 0), 0);
+  box.innerHTML = n ? `<b>${n} מתוך ${all}</b> בעגלה · ${money(tot)}` : `סמני כל מוצר שלקחת – הוא יעבור למאגר כשתסיימי`;
+}
 // fruit and vegetables: not compared or tied to a store – a list of their own at the bottom
 function produceHtml(list) {
   if (!list?.length) return "";
   return `<div class="store produce-sec">
     <div class="store-h"><span>🥬 פירות וירקות (${list.length})</span><span class="muted" style="font-size:12px;font-weight:400">בכל סופר שנוח</span></div>
     ${list.map((it) => `<div class="line">
-      <input type="checkbox" class="got veg-got" data-veg="${esc(it.raw)}" ${vegGot().includes(it.raw) ? "checked" : ""} title="קניתי">
+      <input type="checkbox" class="got" data-cart="${esc(produceKey(it))}" data-cost="" ${cart().got[produceKey(it)] ? "checked" : ""} aria-label="לקחתי">
       ${withQty(thumb(it.item_code, !it.item_code || it.item_code.length < 8, "sm", it.raw), it.qty)}
       <div class="what"><div class="a">${esc(it.raw)}</div></div></div>`).join("")}
   </div>`;
@@ -1663,9 +1958,8 @@ function renderResult() {
         ${best === "split" && r.savings != null ? `<div class="s" title="${esc(r.savings_vs || "")}">${r.savings >= 0 ? `חוסכת ${money(r.savings)}` : `יקר ב-${money(-r.savings)}`} מול סופר אחד</div>` : ""}
         <div class="m">${(split || single)?.promo_savings ? "כולל " + money((split || single).promo_savings) + " ממבצעים · " : ""}${r.store_count} סניפים נבדקו${r.prices_from ? " · מחירים מ-" + esc(r.prices_from.replace("T", " ").slice(0, 16)) : ""}</div>
       </div>
-      <button id="exportBtn" class="send-btn" title="שליחה לאייפון ב-AirDrop">📲<small>לאייפון</small></button>
     </div>
-    <div style="text-align:left;margin-top:4px"><a href="#" id="exportFile" class="muted" style="font-size:12px">הורדה כקובץ</a></div>
+    <div class="cart-bar" id="cartBar"></div>
     <div class="card" style="margin-top:14px">
       <div class="tabs">
         ${split ? `<span class="tab ${state.tab === "split" ? "on" : ""}" data-tab="split">סל מפוצל</span>` : ""}
@@ -1676,9 +1970,9 @@ function renderResult() {
       <div id="tabBody"></div>
     </div>`;
   document.querySelectorAll("[data-tab]").forEach((t) => t.onclick = () => { state.tab = t.dataset.tab; renderResult(); });
-  $("#exportBtn").onclick = () => exportPage().catch((e) => toast("הייצוא נכשל: " + e.message));
-  $("#exportFile").onclick = (e) => { e.preventDefault(); exportPage("file").catch((e) => toast("הייצוא נכשל: " + e.message)); };
-  $("#tabBody").innerHTML = tabHtml(state.tab, r);
+  $("#tabBody").innerHTML = tabHtml(state.tab, r) +
+    (state.tab === "split" || state.tab === "single" ? `<button class="st-done" data-a="finishCart">סיימתי קניות</button>` : "");
+  renderCartBar();
   saveLastPlan();
 }
 
@@ -1931,7 +2225,7 @@ document.querySelector('[data-nav="promos"]').addEventListener("click", pmInit);
   // fruit & vegetables count whole units or bags (older lines may still say kilos)
   state.items.filter(isVeg).forEach((i) => { i.qty = Math.max(1, Math.round(i.qty)); if (i.unit === "kg") i.unit = ""; });
   renderChips(); renderItems(); refreshCoverage();
-  if (PROFILE) imaPrices(); else loadLastPlan();
+  if (PROFILE) imaPrices(); else { await loadCart(); loadLastPlan(); }
   go("home");
   const pins = state.items.filter((i) => i.pin).map((i) => i.pin);
   if (pins.length) {

@@ -18,7 +18,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from grocery_checker import airdrop, categories, cloud_store, images, service, sync
+from grocery_checker import airdrop, categories, cloud_store, geo, images, service, sync
 from grocery_checker.chains import CHAINS, DEFAULT_CHAINS
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -80,6 +80,7 @@ def _profile(body_or_query: dict) -> dict | None:
 def _list_file(prof: dict | None) -> Path:
     return service.DATA / prof["list"] if prof else service.LIST_FILE
 AREA_FILE = service.DATA / "auto_area.json"
+CART_FILE = service.DATA / "cart.json"  # the basket she's shopping with and what she already took (all devices)
 
 
 def _save_list(prof: dict | None, text: str) -> None:
@@ -251,6 +252,10 @@ class Handler(BaseHTTPRequestHandler):
                 "cats": categories.CATS, "cat_rules": categories.RULES,
                 "list_text": lf.read_text(encoding="utf-8") if lf.exists() else "",
             })
+        elif path == "/api/cart":
+            if not CART_FILE.exists():
+                cloud_store.pull([CART_FILE])
+            self._send(200, CART_FILE.read_bytes() if CART_FILE.exists() else b"{}", "application/json; charset=utf-8")
         elif path.startswith("/api/image/"):
             code = path.rsplit("/", 1)[-1]
             data = (images.get_large if path.startswith("/api/image/large/") else images.get)(service.DATA / "images", code)
@@ -302,6 +307,12 @@ class Handler(BaseHTTPRequestHandler):
                                               {str(k): str(v) for k, v in (body.get("moves") or {}).items()})
                 _save_list(prof, text)
                 self._json(result)
+            elif self.path == "/api/cart":
+                data = json.dumps(body.get("cart") or {}, ensure_ascii=False).encode("utf-8")
+                if not CART_FILE.exists() or CART_FILE.read_bytes() != data:
+                    CART_FILE.write_bytes(data)
+                    cloud_store.push(CART_FILE)
+                self._json({"ok": True})
             elif self.path == "/api/list":
                 _save_list(prof, body.get("text", ""))
                 self._json({"ok": True})
@@ -326,6 +337,11 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/compare":
                 self._json(service.price_compare([str(c) for c in body.get("codes") or []], float(body.get("qty", 1)),
                                                  cities, chains, bool(body.get("club", False))))
+            elif self.path == "/api/near_stores":
+                self._json(geo.near_stores(cities))
+            elif self.path == "/api/store_prices":
+                self._json(service.store_prices(str(body.get("chain", "")), int(body.get("store_id", 0)),
+                                                body.get("items") or [], cities, bool(body.get("club", False))))
             elif self.path == "/api/promo_stores":
                 self._json(service.promo_stores(str(body.get("city", "")), str(body.get("chain", ""))))
             elif self.path == "/api/promos":
@@ -415,7 +431,7 @@ def serve(port: int = 8765, open_browser: bool = True, lan: bool = False) -> Non
     if open_browser and not os.environ.get("GC_RELOADED"):
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     if not os.environ.get("GC_RELOADED"):  # once per run, not again on code reloads
-        cloud_store.pull([service.LIST_FILE, *(_list_file(p) for p in PROFILES.values()), AREA_FILE])
+        cloud_store.pull([service.LIST_FILE, *(_list_file(p) for p in PROFILES.values()), AREA_FILE, CART_FILE])
         if cloud_store.PRICES_URL:  # before the port opens, so the first page already has prices
             cloud_store.fetch_prices(service.DATA / "prices.db")
         if APP_PASSWORD and not AREA_FILE.exists():  # a fresh server: start with the area of the simple pages

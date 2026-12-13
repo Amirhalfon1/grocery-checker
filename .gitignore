@@ -8,3 +8,4 @@ __pycache__/
 *.iml
 deploy/hf/
 .claude/
+!data/store_geo.json

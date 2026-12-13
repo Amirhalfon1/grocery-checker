@@ -82,6 +82,11 @@ def cmd_merge_local(args) -> None:
     sync.merge(service.DATA / "prices.db", Path(args.file))
 
 
+def cmd_geocode(args) -> None:
+    from grocery_checker import geo
+    geo.geocode_area(args.city or service.DEFAULT_CITIES, retry=args.retry)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="grocery_checker", description="רשימת קניות זולה לפי קבצי שקיפות מחירים")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -113,10 +118,14 @@ def main() -> None:
     p = sub.add_parser("merge-local", help="(GitHub) מיזוג הרשתות שהמחשב הוריד")
     p.add_argument("file")
 
+    p = sub.add_parser("geocode", help="איתור מיקום הסניפים (OpenStreetMap), פעם אחת")
+    p.add_argument("--city", action="append", help="עיר (ברירת מחדל: ארבע ערי האזור)")
+    p.add_argument("--retry", action="store_true", help="לנסות שוב סניפים שלא נמצאו")
+
     args = ap.parse_args()
     try:
         {"update": cmd_update, "plan": cmd_plan, "search": cmd_search, "serve": cmd_serve,
-         "merge-local": cmd_merge_local}[args.cmd](args)
+         "merge-local": cmd_merge_local, "geocode": cmd_geocode}[args.cmd](args)
     except service.UserError as e:
         sys.exit(str(e))
 
