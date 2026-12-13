@@ -397,6 +397,7 @@
   .st-row .pr { margin-inline-start: auto; text-align: left; font-weight: 700; font-size: 15px; white-space: nowrap; }
   .st-row .pr .deal { display: block; width: max-content; margin-inline-start: auto; }
   .st-row.got { opacity: .5; } .st-row.got .nm { text-decoration: line-through; }
+  .moves-no { font-size: 11px; color: #9aa3ad; margin-top: 2px; }
   .st-row .tag { font-size: 11px; color: var(--accent); }
   .st-bar { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px); z-index: 15; margin-top: 14px;
             display: flex; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
@@ -526,7 +527,7 @@
     <div class="card">
       <h2 style="margin-top:0">🏷️ מבצעים</h2>
       <div class="row" style="gap:8px"><select id="pmChain" class="grow"></select><select id="pmCity" style="flex:0 1 40%"></select></div>
-      <div class="chips" id="pmStores" style="margin-top:8px"></div>
+      <div id="pmStores" style="margin-top:8px"></div>
       <div class="row" style="margin-top:8px"><input type="search" id="pmQ" class="grow" placeholder="חיפוש במבצעים…"></div>
       <div class="pm-chips" id="pmFilters">
         <span class="chip" data-pf="best" title="רק מבצעים שאין להם מחיר זול יותר בערים וברשתות שבחרת">🏆 הכי זול באזור</span>
@@ -886,8 +887,8 @@ async function renderStore() {
   const extras = c.extra || [];
   const row = ({ it, k, p, why, inPlan }) => `<label class="st-row ${c.got[k] ? "got" : ""}">
       <input type="checkbox" class="ck" data-got="${esc(k)}" ${c.got[k] ? "checked" : ""}>
-      ${thumb(it.pin || "", it.info?.weighted, "sm", it.info?.name || it.name)}
-      <div style="min-width:0"><div class="nm">${esc(it.info?.name || it.name)}${it.qty !== 1 ? ` <b>×${+it.qty}</b>` : ""}</div>
+      ${withQty(thumb(it.pin || "", it.info?.weighted, "sm", it.info?.name || it.name), it.qty)}
+      <div style="min-width:0"><div class="nm">${esc(it.info?.name || it.name)}</div>
         ${inPlan ? `<div class="tag">📍 לפי הסל</div>` : ""}${why ? `<div class="why">${esc(why)}</div>` : ""}</div>
       <div class="pr">${p?.cost != null ? money(p.cost) : "—"}${p?.deal ? `<span class="deal">🏷️ ${esc(p.deal.price)}</span>` : ""}${p?.per100 ? unitHtml(p.per100) : ""}</div></label>`;
   const byCat = (rows) => {
@@ -904,7 +905,7 @@ async function renderStore() {
     ${worthSec(pickWorth(st.prices))}
     ${extras.length ? `<div class="st-sec"><div class="h">${BARCODE} נוספו בסריקה <span class="muted">(${extras.length})</span></div>
       ${extras.map((x) => `<label class="st-row got"><input type="checkbox" class="ck" data-got="${esc(x.k)}" checked>
-        ${thumb(x.k, false, "sm", x.name)}<div style="min-width:0"><div class="nm">${esc(x.name)}${x.qty !== 1 ? ` <b>×${+x.qty}</b>` : ""}</div></div>
+        ${withQty(thumb(x.k, false, "sm", x.name), x.qty)}<div style="min-width:0"><div class="nm">${esc(x.name)}</div></div>
         <div class="pr">${c.got[x.k]?.cost != null ? money(c.got[x.k].cost) : "—"}</div></label>`).join("")}</div>` : ""}
     ${skip.length ? `<details class="st-sec"><summary>⚠️ לא כדאי כאן <span class="muted">(${skip.length})</span> <span class="muted" style="margin-inline-start:auto;font-weight:400">›</span></summary>
       ${skip.map(row).join("")}</details>` : ""}
@@ -2027,8 +2028,11 @@ function byCategory(items, row) {
 const unitHtml = (u) => u ? `<span class="unit-p">${money(u.value)} ל${u.per === "יח׳" ? "" : "-"}${esc(u.per)}</span>` : "";
 // move a product by hand to another store of the split ("I'm there anyway")
 function movesHtml(it, plan, key) {
+  if (plan.stores.length < 2) return "";
   const others = (it.options || []).filter((o) => o.key !== key && plan.stores.some((st) => st.key === o.key));
-  if (!others.length || plan.stores.length < 2) return "";
+  // the other stores of the split that don't sell it: say so, so a missing "move" option is clear
+  const notThere = plan.stores.filter((st) => st.key !== key && !others.some((o) => o.key === st.key));
+  if (!others.length) return notThere.length ? `<div class="moves-no">לא נמכר ב${notThere.map((st) => esc(st.chain + " " + (st.label || "").replace(st.chain, "").replace(/\s*\(.*\)\s*$/, "").trim())).join(" / ")}</div>` : "";
   return `<details class="moves"><summary>↔ לסופר אחר</summary>${others.map((o) => {
     const d = o.price - it.price;
     return `<button class="mv" data-move="${esc(o.key)}" data-ref="${esc(it.ref)}">${esc(o.chain)} ${money(o.price)}
@@ -2296,13 +2300,15 @@ async function pmStores(keep) {
   pm.stores = await api("/api/promo_stores", { city: $("#pmCity").value, chain }).catch((e) => { toast(e.message); return []; });
   const ids = pm.stores.map((s) => s.store_id);
   pm.selected = keep?.length ? keep.filter((k) => ids.includes(k)) : [];
-  if (!pm.selected.length) pm.selected = ids;
+  if (pm.selected.length !== 1) pm.selected = ids;  // one branch, or all of them
   pmRenderStores(); pmSave(); pmLoad();
 }
 function pmRenderStores() {
   $("#pmStores").hidden = pm.stores.length === 1;
-  $("#pmStores").innerHTML = pm.stores.length ? pm.stores.map((s) =>
-    `<span class="chip ${pm.selected.includes(s.store_id) ? "on" : ""}" data-pms="${s.store_id}">${esc(s.name)}<span class="muted" style="font-size:11px"> · ${esc(s.address)}</span></span>`).join("")
+  const one = pm.selected.length === 1 && pm.stores.length > 1 ? pm.selected[0] : 0;
+  $("#pmStores").innerHTML = pm.stores.length
+    ? `<select id="pmStoreSel" aria-label="סניף" style="width:100%"><option value="0">כל הסניפים (${pm.stores.length})</option>${pm.stores.map((s) =>
+        `<option value="${s.store_id}" ${s.store_id === one ? "selected" : ""}>${esc(s.name)}${s.address && !s.name.includes(s.address) ? " – " + esc(s.address) : ""}</option>`).join("")}</select>`
     : `<span class="muted">אין סניפים עם מחירים בעיר הזו. אפשר לעדכן מחירים בהגדרות.</span>`;
 }
 // codes of everything in the list and the library (main product and its substitutes)
@@ -2382,9 +2388,9 @@ $("#pmCats").onclick = (e) => { const c = e.target.closest("[data-pc]"); if (!c)
   pm.cat = c.dataset.pc; pmSave(); pmLoad(); };
 $("#pmSort").onchange = () => { pm.sort = $("#pmSort").value; pmSave(); pmLoad(); };
 $("#pmCity").onchange = () => pmStores(); $("#pmChain").onchange = () => pmStores();
-$("#pmStores").onclick = (e) => { const id = +e.target.closest("[data-pms]")?.dataset.pms; if (!id) return;
-  pm.selected = pm.selected.includes(id) ? pm.selected.filter((x) => x !== id) : [...pm.selected, id];
-  pmRenderStores(); pmSave(); pmLoad(); };
+$("#pmStores").onchange = (e) => { if (e.target.id !== "pmStoreSel") return;
+  const id = +e.target.value; pm.selected = id ? [id] : pm.stores.map((s) => s.store_id);
+  pmSave(); pmLoad(); };
 let pmTimer; $("#pmQ").oninput = () => { clearTimeout(pmTimer); pmTimer = setTimeout(() => pmLoad(), 350); };
 $("#pmMore").onclick = () => pmLoad(true);
 $("#pmList").onclick = (e) => {

@@ -16,7 +16,7 @@ from grocery_checker.net import fetch
 
 _lock = threading.Lock()
 _shufersal_slots = threading.Semaphore(2)  # the page loads many pictures at once: be gentle with the site
-SOURCES = "v2"  # bump when a source is added: cached misses are tried again once
+SOURCES = "v3"  # bump when a source is added: cached misses are tried again once
 
 
 def _off(code: str) -> bytes | None:
@@ -32,6 +32,12 @@ def _off(code: str) -> bytes | None:
 
 def _rami_levy(code: str) -> bytes | None:
     return fetch(f"https://img.rami-levy.co.il/product/{code}/small.jpg", timeout=10, retries=0)
+
+
+def _super_pharm(code: str) -> bytes | None:
+    """Super-Pharm's public product pictures, by barcode (cosmetics, pharmacy, baby, also food)."""
+    return fetch(f"https://superpharmstorage.blob.core.windows.net/hybris/products/desktop/small/{code}.jpg",
+                 timeout=10, retries=0)
 
 
 def _shufersal(code: str) -> bytes | None:
@@ -57,7 +63,7 @@ def get(cache_dir: Path, code: str) -> bytes | None:
         if miss.read_text() in ("bad", SOURCES):
             return None
         miss.unlink(missing_ok=True)
-    for source in (_rami_levy, _shufersal, _off):
+    for source in (_rami_levy, _super_pharm, _shufersal, _off):
         try:
             data = source(code)
         except Exception:
@@ -86,6 +92,12 @@ def get_large(cache_dir: Path, code: str) -> bytes | None:
         data = fetch(f"https://img.rami-levy.co.il/product/{code}/large.jpg", timeout=10, retries=0)
     except Exception:
         data = None
+    if not data:
+        try:
+            data = fetch(f"https://superpharmstorage.blob.core.windows.net/hybris/products/desktop/large/{code}.jpg",
+                         timeout=10, retries=0)
+        except Exception:
+            data = None
     if data and data[:3] == b"\xff\xd8\xff":
         with _lock:
             big.write_bytes(data)
