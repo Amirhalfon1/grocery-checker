@@ -932,6 +932,7 @@ def store_prices(chain: str, store_id: int, items: list[dict], city_names: list[
         deals[key] = [d for d in deals[key] if promos.fits_size(d.description, b.get("base_qty"), b.get("base_kind"))]
     out: dict[str, dict] = {}
     best: dict[str, dict] = {}
+    units: dict[str, list] = {}  # every area branch's price per unit: the usual price is their median
     codes = list(want)
     for i in range(0, len(codes), 500):
         chunk = codes[i:i + 500]
@@ -955,6 +956,8 @@ def store_prices(chain: str, store_id: int, items: list[dict], city_names: list[
                              "deal": {**_deal_dict(deal), "min_qty": deal.min_qty, "total": deal.total_price,
                                       "second": deal.second_unit} if deal else None,
                              "per100": products.unit_price(unit, b.get("base_qty"), b.get("base_kind"))}
+            if key in info:
+                units.setdefault(code, []).append(unit)
             if key in info and (code not in best or unit < best[code]["unit"] - 0.005):
                 best[code] = {"unit": round(unit, 2), "chain": CHAINS[key[0]].NAME, "store": info[key]["name"],
                               "deal": _deal_dict(deal)["price"] if deal else None}
@@ -962,7 +965,8 @@ def store_prices(chain: str, store_id: int, items: list[dict], city_names: list[
         b = best.get(code)
         row = out.setdefault(code, {"shelf": None})   # shelf None: not sold in this branch
         if b:
-            row["area"] = b
+            us = sorted(units.get(code, []))
+            row["area"] = {**b, "typ": round(us[len(us) // 2], 2) if us else None, "n": len(us)}
             if row.get("shelf") is not None:
                 diff = row["unit_best"] - b["unit"]
                 row["pricey"] = row["unit_best"] >= b["unit"] * PRICEY and diff * max(row["qty"], 1) >= PRICEY_MIN

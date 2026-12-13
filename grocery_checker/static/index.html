@@ -931,21 +931,23 @@ $("#view-store").addEventListener("click", (e) => {
 // "כבר הולכת לשם": products from her library with a deal here, or cheapest in the area here
 const libCodes = () => [...new Set(state.items.filter((i) => i.active === false && i.pin).map(itKey))];
 function pickWorth(prices) {
+  // really worth it: the cheapest (or within 3% of it) in the area here, and at least 15% and ₪1.50
+  // under the usual price in the area (the median of all branches); biggest saving first
   const out = [];
   state.items.forEach((it) => {
     if (it.active !== false || !it.pin) return;
-    const k = itKey(it), p = prices[k];
-    if (!p || p.shelf == null) return;
-    const cheapest = p.area && p.unit_best <= p.area.unit + 0.005;
-    if (!p.deal && !cheapest) return;
-    out.push({ it, k, p, why: p.deal ? `🏷️ ${p.deal.price}${cheapest ? " · הכי זול באזור" : ""}` : "✓ הכי זול באזור" });
+    const k = itKey(it), p = prices[k], a = p?.area;
+    if (!p || p.shelf == null || !a?.typ || a.n < 3) return;
+    const save = a.typ - p.unit_best;
+    if (p.unit_best > a.unit * 1.03 + 0.005 || save < 1.5 || save < a.typ * 0.15) return;
+    out.push({ it, k, p, save, why: `חוסכת ${money(save)} (−${Math.round(save / a.typ * 100)}%)${p.deal ? ` · 🏷️ ${p.deal.price}` : ""}` });
   });
-  return out.sort((a, b) => !!b.p.deal - !!a.p.deal);
+  return out.sort((x, y) => y.save - x.save);
 }
 const worthRow = ({ it, k, p, why }) => `<div class="line">
     ${thumb(it.pin, false, "sm", it.info?.name || it.name)}
     <div class="what"><div class="a">${esc(it.info?.name || it.name)}</div><div class="why-g">${esc(why)}</div></div>
-    <div class="num">${money(p.unit_best)}<div class="muted" style="font-size:11px;font-weight:400">ליח׳</div><button data-worthadd="${esc(k)}" style="display:block;margin-top:4px;padding:4px 10px;font-size:12px">➕ לרשימה</button></div></div>`;
+    <div class="num">${money(p.unit_best)}<div class="muted" style="font-size:11px;font-weight:400">ליח׳ · <s>${money(p.area.typ)}</s></div><button data-worthadd="${esc(k)}" style="display:block;margin-top:4px;padding:4px 10px;font-size:12px">➕ לרשימה</button></div></div>`;
 const worthList = (rows) => rows.slice(0, 5).map(worthRow).join("") + (rows.length > 5
   ? `<details><summary class="link" style="font-size:13px;padding:6px 0">עוד ${rows.length - 5}</summary>${rows.slice(5).map(worthRow).join("")}</details>` : "");
 const worthSec = (rows) => !rows.length || PROFILE ? "" : `<div class="st-sec worth"><div class="h">💡 שווה לקחת גם כאן <span class="muted">(${rows.length} מהמאגר)</span></div>${worthList(rows)}</div>`;
@@ -1360,7 +1362,7 @@ async function startScanner() {
     }
     const constraints = { video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
     if (detector) {
-      scan.stream = await navigator.mediaDevices.getUserMedia(constraints);
+      scan.stream = await cameraStream(constraints);
       video.srcObject = scan.stream; await video.play();
       const tick = async () => {
         if (!scan.stream) return;
@@ -1373,17 +1375,42 @@ async function startScanner() {
       const hints = new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8,
         ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E, ZXing.BarcodeFormat.CODE_128]]]);
       scan.reader = new ZXing.BrowserMultiFormatReader(hints, 150);
-      await scan.reader.decodeFromConstraints(constraints, video, (res) => { if (res) onScanned(res.getText()); });
+      const cb = (res) => { if (res) onScanned(res.getText()); };
+      if (scan.reader.decodeFromStream) { scan.stream = await cameraStream(constraints); await scan.reader.decodeFromStream(scan.stream, video, cb); }
+      else await scan.reader.decodeFromConstraints(constraints, video, cb);
     }
   } catch (err) {
-    stopScanner();
+    stopScanner(); releaseCamera();
     toast(err.name === "NotAllowedError" ? "אין הרשאה למצלמה" : "המצלמה לא זמינה: " + err.message);
   }
 }
+// the camera stays open 2 minutes after the scanner closes, so the next scan doesn't ask for permission
+// again (iPhone home-screen apps ask on every new camera request); it closes at once when the app is left
+const CAMERA_KEEP_MS = 120000;
+async function cameraStream(constraints) {
+  clearTimeout(scan.keepTimer);
+  const kept = scan.kept; scan.kept = null;
+  if (kept && kept.getVideoTracks().some((t) => t.readyState === "live")) return kept;
+  kept?.getTracks().forEach((t) => t.stop());
+  return navigator.mediaDevices.getUserMedia(constraints);
+}
+function releaseCamera() {
+  clearTimeout(scan.keepTimer);
+  scan.kept?.getTracks().forEach((t) => t.stop()); scan.kept = null;
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "hidden") return;
+  if (!$("#scanner").hidden) stopScanner();
+  releaseCamera();
+});
 function stopScanner() {
   clearTimeout(scan.timer);
-  scan.stream?.getTracks().forEach((t) => t.stop()); scan.stream = null;
-  try { scan.reader?.reset(); } catch (_) {} scan.reader = null;
+  const stream = scan.stream || scan.reader?.stream; scan.stream = null;
+  if (scan.reader) {  // stop decoding but not the camera (reset() would stop it)
+    try { scan.reader.stopContinuousDecode?.(); scan.reader.stopAsyncDecode?.(); scan.reader.stream = undefined; } catch (_) {}
+    scan.reader = null;
+  }
+  if (stream) { releaseCamera(); scan.kept = stream; scan.keepTimer = setTimeout(releaseCamera, CAMERA_KEEP_MS); }
   $("#scanVideo").srcObject = null; $("#scanner").hidden = true; document.documentElement.classList.remove("scanning");
   $("#scanCard").hidden = true; $("#scanner").classList.remove("paused"); scan.paused = false;
 }
