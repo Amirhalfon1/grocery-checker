@@ -335,6 +335,24 @@
   .calc-bar { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px); margin-top: 14px; z-index: 15; }
   .calc-bar button { width: 100%; padding: 14px; font-size: 16px; border-radius: 12px; box-shadow: 0 6px 18px rgba(15,118,110,.25); }
 
+  /* home: big action tiles */
+  #view-home { display: none; }
+  body[data-view="home"] #view-home { display: block; }
+  .home-hi { margin: 4px 2px 14px; } .home-hi b { font-size: 22px; } .home-hi div { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: start;
+          background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; min-height: 104px; }
+  .tile .ic { font-size: 26px; line-height: 1; } .tile b { font-size: 16px; } .tile span { color: var(--muted); font-size: 13px; line-height: 1.35; }
+  .tile.wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; min-height: 0; }
+  .tile.wide .ic { font-size: 30px; }
+  .tile.main { background: var(--accent); border-color: var(--accent); color: #fff; padding: 18px 16px; }
+  .tile.main span { color: rgba(255,255,255,.8); } .tile.main b { font-size: 18px; }
+  .tile .hot { color: var(--bad); font-weight: 600; }
+  .tile .soon { position: absolute; top: 8px; left: 8px; font-size: 11px; background: var(--bg); color: var(--muted); border-radius: 8px; padding: 1px 7px; }
+  body.ima .home-grid { grid-template-columns: 1fr; } body.ima .tile.wide { padding: 18px 16px; } body.ima .tile b { font-size: 19px; }
+  body.ima .tile span { font-size: 14px; }
+  #homeBtn { display: none; }
+
   @media (max-width: 899px) {
     main { padding: 12px 12px calc(var(--nav-h) + env(safe-area-inset-bottom) + 20px); }
     main > section { display: none; }
@@ -349,6 +367,9 @@
     .bottom-nav { display: none; }
     #view-promos { grid-area: results; display: none; position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; }
     body.promos-open #view-promos { display: block; } body.promos-open #view-results { display: none; }
+    body[data-view="home"] main { display: block; max-width: 560px; margin: 0 auto; }
+    body[data-view="home"] #view-list, body[data-view="home"] #view-results, body[data-view="home"] #view-promos { display: none !important; }
+    body:not([data-view="home"]) #homeBtn { display: inline-block; }
     .calc-bar { bottom: 16px; }
     .toast { inset-inline: auto; left: 50%; transform: translate(-50%, 10px); bottom: 30px; }
     .toast.show { transform: translate(-50%, 0); }
@@ -357,10 +378,11 @@
 .line:has(.veg-got:checked) { opacity: .45; } .line:has(.veg-got:checked) .a { text-decoration: line-through; }
 </style>
 </head>
-<body data-view="list">
+<body data-view="home">
 <header>
   <h1>🛒 סל קניות זול</h1>
   <div class="hdr-actions">
+    <button id="homeBtn" class="hdr-btn">🏠 בית</button>
     <button id="promosToggle" class="hdr-btn">🏷️ מבצעים בסניפים</button>
     <button id="setBtn" class="hdr-btn set-btn" title="הגדרות: אזור, רשתות וחישוב">⚙️ <span id="setSummary"></span></button>
   </div>
@@ -401,6 +423,8 @@
       </details>
     </div>
   </section>
+
+  <section id="view-home"></section>
 
   <section id="view-list">
     <div class="card">
@@ -445,7 +469,8 @@
 </main>
 
 <nav class="bottom-nav">
-  <button data-nav="list" class="on"><b>📝</b>רשימה</button>
+  <button data-nav="home" class="on"><b>🏠</b>בית</button>
+  <button data-nav="list"><b>📝</b>רשימה</button>
   <button data-nav="results"><b>💰</b>תוצאות</button>
   <button data-nav="promos"><b>🏷️</b>מבצעים</button>
 </nav>
@@ -600,10 +625,75 @@ function showUndo(msg, fn) {
 // ---------- navigation (mobile) ----------
 function go(view) {
   document.body.dataset.view = view;
+  if (view === "home") { document.body.classList.remove("promos-open"); renderHome(); }
   document.querySelectorAll("[data-nav]").forEach((b) => b.classList.toggle("on", b.dataset.nav === view));
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll("[data-nav]").forEach((b) => b.onclick = () => go(b.dataset.nav));
+$("#homeBtn").onclick = () => go("home");
+
+// ---------- home: big action tiles ----------
+function renderHome() {
+  const el = $("#view-home"); if (!el) return;
+  const h = new Date().getHours();
+  const hi = h < 5 ? "לילה טוב" : h < 12 ? "בוקר טוב" : h < 17 ? "צהריים טובים" : h < 21 ? "ערב טוב" : "לילה טוב";
+  const active = (at) => state.items.filter((i) => i.active !== false && (!at || (i.at || "shop") === at)).length;
+  const items = (n) => n ? (n === 1 ? "פריט אחד" : n + " פריטים") + " ברשימה" : "הרשימה ריקה";
+  const deals = bannerDeals().length;
+  if (PROFILE) {
+    el.innerHTML = `<div class="home-hi"><b>${hi}</b></div>
+      <div class="home-grid">
+        <button class="tile wide" data-home="veg"><span class="ic">🥬</span><div><b>פירות וירקות</b><br><span>${items(active("veg"))}</span></div></button>
+        <button class="tile wide" data-home="shop"><span class="ic">🛒</span><div><b>סופר</b><br><span>${items(active("shop"))}</span></div></button>
+        <button class="tile wide main" data-home="scan"><span class="ic">📷</span><div><b>סריקת מוצר</b><br><span>המחיר בחצי חינם</span></div></button>
+        <button class="tile wide" data-home="promos"><span class="ic">🏷️</span><div><b>מבצעים</b><br><span>${deals ? `<span class="hot">${deals} מוצרים שלך במבצע</span>` : "בחצי חינם השבוע"}</span></div></button>
+      </div>`;
+    return;
+  }
+  const lp = lastPlanMeta();
+  const lpText = !lp ? "עוד לא חישבת סל"
+    : `${money(lp.total)}${lp.savings > 0 ? ` · חיסכון ${money(lp.savings)}` : ""} · ${dayLabel(lp.at)}`;
+  el.innerHTML = `<div class="home-hi"><b>${hi}</b><div>${esc($("#setSummary").textContent || "")}</div></div>
+    <div class="home-grid">
+      <button class="tile wide main" data-home="scan"><span class="ic">📷</span><div><b>סריקת מוצר</b><br><span>להוסיף לרשימה או לבדוק מחיר</span></div></button>
+      <button class="tile" data-home="list"><span class="ic">📝</span><b>רשימת הקניות</b><span>${items(active())}</span></button>
+      <button class="tile" data-home="last"><span class="ic">🛒</span><b>הסל האחרון</b><span>${lpText}</span></button>
+      <button class="tile" data-home="promos"><span class="ic">🏷️</span><b>מבצעים</b><span>${deals ? `<span class="hot">${deals} מוצרים שלך במבצע</span>` : "מבצעים בסניפים באזור"}</span></button>
+      <button class="tile" data-home="soon"><span class="soon">בקרוב</span><span class="ic">🏪</span><b>אני בסופר</b><span>מחיר ומבצע בסניף שלי</span></button>
+      <button class="tile wide" data-home="soon"><span class="soon">בקרוב</span><span class="ic">🧾</span><div><b>האם אני קונה בזול?</b><br><span>להעלות קבלה ולהשוות</span></div></button>
+    </div>`;
+}
+function dayLabel(t) {
+  const d = new Date(t), today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = Math.round((today - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+  return days <= 0 ? "היום" : days === 1 ? "אתמול" : days < 7 ? "יום " + "אבגדהוש"[d.getDay()] + "׳" : d.getDate() + "/" + (d.getMonth() + 1);
+}
+// the last calculated basket is kept on this device, so it opens as it was, without calculating again
+function saveLastPlan() {
+  if (PROFILE || !state.lastResult) return;
+  try { LS.set("gc-last-plan", JSON.stringify({ at: state.lastAt || Date.now(), r: state.lastResult, base: state.baseTotal, tab: state.tab })); } catch (_) {}
+}
+function lastPlanMeta() {
+  const r = state.lastResult; if (!r) return null;
+  const best = r.split || r.single;
+  return { total: best?.total ?? 0, savings: r.split ? r.savings : 0, at: state.lastAt || Date.now() };
+}
+function loadLastPlan() {
+  try {
+    const x = JSON.parse(LS.get("gc-last-plan") || "null"); if (!x?.r) return;
+    state.lastResult = x.r; state.baseTotal = x.base; state.lastAt = x.at; state.tab = x.tab || (x.r.split ? "split" : "single");
+    renderResult();
+  } catch (_) {}
+}
+$("#view-home").addEventListener("click", (e) => {
+  const a = e.target.closest("[data-home]")?.dataset.home; if (!a) return;
+  if (a === "scan") { if (PROFILE) imaScreen("shop"); startScanner(); }
+  else if (a === "list") go("list");
+  else if (a === "veg" || a === "shop") { imaScreen(a); go("list"); }
+  else if (a === "promos") { go("promos"); pmInit(); if (!isMobile()) document.body.classList.add("promos-open"); }
+  else if (a === "last") { if (state.lastResult) go("results"); else { go("list"); toast("עוד לא חישבת סל – לחצי על ״חשב את הסל הזול ביותר״"); } }
+  else if (a === "soon") toast("בקרוב 🙂");
+});
 const isMobile = () => matchMedia("(max-width: 899px)").matches;
 const openSettings = (on) => document.body.classList.toggle("settings-open", on);
 $("#setBtn").onclick = () => openSettings(true);
@@ -999,7 +1089,7 @@ $("#scanCard").addEventListener("click", (e) => {
   renderItems(); saveListSoon();
   resumeScan(`✓ ${name || p.code} ${a === "lib" ? "נשמר במאגר" : p.existing?.active ? "עודכן ל-" + p.qty : "נוסף לרשימה"} · אפשר לסרוק עוד`);
 });
-$("#scanClose").onclick = stopScanner;
+$("#scanClose").onclick = () => { stopScanner(); if (document.body.dataset.view === "home") renderHome(); };
 $("#scanFile").onchange = async (e) => {
   const file = e.target.files[0]; e.target.value = "";
   if (!file) return;
@@ -1059,6 +1149,7 @@ function renderItems() {
     ${state.libOpen ? `${lib.length > 6 ? `<input type="search" data-libq placeholder="חיפוש במאגר…" value="${esc(libQ)}" style="margin-bottom:8px">` : ""}
       ${groupedHtml(libShown, libHtml) || `<div class="muted" style="padding:6px 2px">${lib.length ? "לא נמצא במאגר." : "מוצרים שתעבירי למאגר יישמרו כאן למעקב."}</div>`}` : ""}`;
   renderDealBanner();
+  if (document.body.dataset.view === "home") renderHome();
   refreshWatch();
 }
 // the price at her store (one store per screen): from the watch list, or kept when a produce item was picked
@@ -1443,6 +1534,7 @@ async function runPlan() {
   $("#out").classList.add("busy");
   if (state.lastResult) toast("מחשב מחדש…");
   try {
+    state.lastAt = Date.now();
     state.lastResult = await api("/api/plan", { ...area(), text: toText(), max_stores: +$("#maxStores").value,
       promos: $("#usePromos").checked, club: $("#useClub").checked, favorites: state.favorites, exclude: state.exclude,
       moves: state.moves });
@@ -1587,6 +1679,7 @@ function renderResult() {
   $("#exportBtn").onclick = () => exportPage().catch((e) => toast("הייצוא נכשל: " + e.message));
   $("#exportFile").onclick = (e) => { e.preventDefault(); exportPage("file").catch((e) => toast("הייצוא נכשל: " + e.message)); };
   $("#tabBody").innerHTML = tabHtml(state.tab, r);
+  saveLastPlan();
 }
 
 function tabHtml(tab, r) {
@@ -1838,7 +1931,8 @@ document.querySelector('[data-nav="promos"]').addEventListener("click", pmInit);
   // fruit & vegetables count whole units or bags (older lines may still say kilos)
   state.items.filter(isVeg).forEach((i) => { i.qty = Math.max(1, Math.round(i.qty)); if (i.unit === "kg") i.unit = ""; });
   renderChips(); renderItems(); refreshCoverage();
-  if (PROFILE) { imaPrices(); if (!isMobile()) { document.body.classList.add("promos-open"); pmInit(); } }
+  if (PROFILE) imaPrices(); else loadLastPlan();
+  go("home");
   const pins = state.items.filter((i) => i.pin).map((i) => i.pin);
   if (pins.length) {
     const info = await api("/api/products", { codes: pins }).catch(() => ({}));
