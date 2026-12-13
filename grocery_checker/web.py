@@ -23,17 +23,37 @@ from grocery_checker.chains import CHAINS, DEFAULT_CHAINS
 
 STATIC = Path(__file__).resolve().parent / "static"
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
-# on a server reachable from the internet (Hugging Face Spaces): the whole app is behind this password
-APP_PASSWORD = os.environ.get("APP_PASSWORD", "")
+# on a server reachable from the internet: the whole app is behind a login.
+# Each person has a password in an environment variable (set on the server, never in the code).
+# "only" = the person sees only that simple page (and its list), not the household's list and cart.
+USERS = {
+    "dana": {"name": "דנה", "env": "PASS_DANA", "only": None},
+    "amir": {"name": "אמיר", "env": "PASS_AMIR", "only": None},
+    "yael": {"name": "יעל", "env": "PASS_YAEL", "only": "ima"},
+}
+_PASSWORDS = {u: os.environ.get(v["env"], "") for u, v in USERS.items()}
+APP_PASSWORD = os.environ.get("APP_PASSWORD", "")  # the old shared password; still works until it's removed
+AUTH_ON = bool(APP_PASSWORD or any(_PASSWORDS.values()))
 _AUTH = hmac.new(APP_PASSWORD.encode(), b"grocery-checker-login", hashlib.sha256).hexdigest() if APP_PASSWORD else ""
+
+
+def _user_token(user: str) -> str:
+    """Cookie value for a person; changing their password signs everyone out of that account."""
+    return user + "." + hmac.new(_PASSWORDS[user].encode(), b"gc-user:" + user.encode(), hashlib.sha256).hexdigest()
+
+
 _LOGIN_HTML = """<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>כניסה</title>
 <style>body{font-family:system-ui,sans-serif;background:#f6f7f4;display:grid;place-items:center;min-height:90vh;margin:0}
-form{background:#fff;padding:28px;border-radius:16px;box-shadow:0 2px 12px #0001;width:min(320px,86vw);text-align:center}
+form{background:#fff;padding:24px;border-radius:16px;box-shadow:0 2px 12px #0001;width:min(340px,92vw);box-sizing:border-box;text-align:center}
 input,button{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin-top:12px;border-radius:10px;border:1px solid #ccc}
+.who{display:flex;gap:8px;margin-top:14px}.who label{flex:1}.who input{position:absolute;opacity:0;width:1px;margin:0}
+.who span{display:block;padding:12px 4px;border:1px solid #ccc;border-radius:10px;font-weight:600;cursor:pointer}
+.who input:checked+span{background:#e8f3ec;border-color:#2f7d4f;color:#1f5c38}
+.who input:focus-visible+span{outline:2px solid #2f7d4f}
 button{background:#2f7d4f;color:#fff;border:0;font-weight:700}.err{color:#b42318;margin-top:10px}</style></head>
 <body><form method="post" action="/login"><div style="font-size:40px">🛒</div><h2 style="margin:6px 0">סל קניות</h2>
-<input type="hidden" name="next" value="{next}"><input type="password" name="password" placeholder="סיסמה" autofocus required>
+<input type="hidden" name="next" value="{next}">{who}<input type="password" name="password" placeholder="סיסמה" autocomplete="current-password" required>
 <button>כניסה</button>{err}</form></body></html>"""
 
 
@@ -177,7 +197,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
 
     def _local_only(self) -> bool:
-        if APP_PASSWORD:  # internet server: the password replaces the local-only check
+        if AUTH_ON:  # internet server: the login replaces the local-only check
             return self._logged_in()
         host = (self.headers.get("Host") or "").split(":")[0]
         # *.ts.net = Tailscale (`tailscale serve` proxies the private tailnet name to 127.0.0.1)
@@ -186,12 +206,29 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def _who(self) -> str | None:
+        """The signed-in person ("" = the old shared password, full access; None = not signed in)."""
+        if not AUTH_ON:
+            return ""
+        c = SimpleCookie(self.headers.get("Cookie") or "")
+        if "gc_user" in c:
+            user = c["gc_user"].value.partition(".")[0]
+            if _PASSWORDS.get(user) and hmac.compare_digest(c["gc_user"].value, _user_token(user)):
+                return user
+        if _AUTH and "gc_auth" in c and hmac.compare_digest(c["gc_auth"].value, _AUTH):
+            return ""
+        return None
+
+    def _only(self) -> str | None:
+        """The one simple page this person may use, if they're limited to one."""
+        who = self._who()
+        return USERS[who]["only"] if who else None
+
     def _logged_in(self) -> bool:
         path = self.path.partition("?")[0]
-        if path in ("/login", "/manifest.webmanifest", "/icon.svg"):
+        if path in ("/login", "/logout", "/manifest.webmanifest", "/icon.svg"):
             return True
-        c = SimpleCookie(self.headers.get("Cookie") or "")
-        if "gc_auth" in c and hmac.compare_digest(c["gc_auth"].value, _AUTH):
+        if self._who() is not None:
             return True
         if path.startswith("/api/"):
             self._json({"error": "צריך להתחבר מחדש – רענני את הדף"}, 401)
@@ -202,25 +239,64 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
         return False
 
-    def _login_page(self, nxt: str = "/", err: str = "") -> None:
+    def _login_page(self, nxt: str = "/", err: str = "", user: str = "") -> None:
         nxt = nxt if nxt.startswith("/") and not nxt.startswith("//") else "/"
+        people = [u for u, p in _PASSWORDS.items() if p]
+        if not user and len(people) == 1:
+            user = people[0]
+        who = ('<div class="who" role="radiogroup" aria-label="מי נכנס/ת?">' + "".join(
+            f'<label><input type="radio" name="user" value="{u}" required{" checked" if u == user else ""}>'
+            f'<span>{USERS[u]["name"]}</span></label>' for u in people) + "</div>") if people else ""
         html = _LOGIN_HTML.replace("{next}", nxt.replace('"', "&quot;").replace("<", "&lt;")).replace(
-            "{err}", f'<div class="err">{err}</div>' if err else "")
+            "{who}", who).replace("{err}", f'<div class="err">{err}</div>' if err else "")
         self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
 
     def _login_post(self) -> None:
         form = urllib.parse.parse_qs(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4096)).decode())
         nxt = (form.get("next") or ["/"])[0]
-        if APP_PASSWORD and hmac.compare_digest((form.get("password") or [""])[0].encode(), APP_PASSWORD.encode()):
-            nxt = nxt if nxt.startswith("/") and not nxt.startswith("//") else "/"
+        nxt = nxt if nxt.startswith("/") and not nxt.startswith("//") else "/"
+        user = (form.get("user") or [""])[0]
+        pw = (form.get("password") or [""])[0].encode()
+        cookie = None
+        if _PASSWORDS.get(user) and hmac.compare_digest(pw, _PASSWORDS[user].encode()):
+            cookie = f"gc_user={_user_token(user)}"
+            if USERS[user]["only"]:  # her own simple page, wherever the link pointed
+                nxt = "/" + USERS[user]["only"]
+        elif not user and APP_PASSWORD and hmac.compare_digest(pw, APP_PASSWORD.encode()):
+            cookie = f"gc_auth={_AUTH}"
+        if cookie:
             self.send_response(303)
-            self.send_header("Set-Cookie", f"gc_auth={_AUTH}; Max-Age=31536000; Path=/; HttpOnly; Secure; SameSite=Lax")
+            self.send_header("Set-Cookie", f"{cookie}; Max-Age=31536000; Path=/; HttpOnly; Secure; SameSite=Lax")
             self.send_header("Location", nxt)
             self.send_header("Content-Length", "0")
             self.end_headers()
         else:
             time.sleep(1)  # slows down guessing
-            self._login_page(nxt, "סיסמה שגויה")
+            self._login_page(nxt, "סיסמה שגויה", user)
+
+    def _logout(self) -> None:
+        self.send_response(303)
+        for name in ("gc_user", "gc_auth"):
+            self.send_header("Set-Cookie", f"{name}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax")
+        self.send_header("Location", "/login")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _page(self, profile_key: str | None) -> None:
+        html = (STATIC / "index.html").read_text(encoding="utf-8")
+        boot = ""
+        if profile_key:
+            p = PROFILES[profile_key]
+            boot = "window.PROFILE = " + json.dumps(
+                {"key": profile_key, "title": p["title"], "place": p["place"], "cities": p["cities"],
+                 "chains": p["chains"], "screens": {k: [sid for _, sid in v] for k, v in p["screens"].items()}},
+                ensure_ascii=False) + ";"
+        who = self._who()
+        if who:
+            boot += "window.ME = " + json.dumps({"name": USERS[who]["name"]}, ensure_ascii=False) + ";"
+        if boot:
+            html = html.replace("<script>\nconst $ =", f"<script>{boot}</script>\n<script>\nconst $ =", 1)
+        self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
 
     def do_GET(self):
         if not self._local_only():
@@ -229,19 +305,22 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/login":
             self._login_page(urllib.parse.parse_qs(query).get("next", ["/"])[0])
             return
+        if path == "/logout":
+            self._logout()
+            return
+        only = self._only()
         if path in ("/", "/index.html"):
-            self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
-        elif path.strip("/") in PROFILES:  # same page, in that profile's simple mode
-            key = path.strip("/")
-            p = PROFILES[key]
-            boot = json.dumps({"key": key, "title": p["title"], "place": p["place"], "cities": p["cities"],
-                               "chains": p["chains"], "screens": {k: [sid for _, sid in v] for k, v in p["screens"].items()}},
-                              ensure_ascii=False)
-            html = (STATIC / "index.html").read_text(encoding="utf-8").replace(
-                "<script>\nconst $ =", f"<script>window.PROFILE = {boot};</script>\n<script>\nconst $ =", 1)
-            self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
+            if only:  # someone limited to a simple page lands there
+                self.send_response(303)
+                self.send_header("Location", "/" + only)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            else:
+                self._page(None)
+        elif path.strip("/") in PROFILES and (not only or path.strip("/") == only):  # that profile's simple mode
+            self._page(path.strip("/"))
         elif path == "/api/config":
-            prof = _profile(dict(x.partition("=")[::2] for x in query.split("&") if x))
+            prof = PROFILES[only] if only else _profile(dict(x.partition("=")[::2] for x in query.split("&") if x))
             lf = _list_file(prof)
             if not lf.exists():  # on a server: the list may have reached the dataset after start-up
                 cloud_store.pull([lf])
@@ -252,6 +331,8 @@ class Handler(BaseHTTPRequestHandler):
                 "cats": categories.CATS, "cat_rules": categories.RULES,
                 "list_text": lf.read_text(encoding="utf-8") if lf.exists() else "",
             })
+        elif path == "/api/cart" and only:
+            self._json({})
         elif path == "/api/cart":
             if not CART_FILE.exists():
                 cloud_store.pull([CART_FILE])
@@ -289,6 +370,12 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
             cities, chains = body.get("cities") or [], body.get("chains") or None
+            only = self._only()
+            if only:  # limited to her simple page: always that page's list and stores
+                body["profile"] = only
+                if self.path in ("/api/cart", "/api/update", "/api/airdrop"):
+                    self._json({"error": "לא זמין בחשבון הזה"}, 403)
+                    return
             prof = _profile(body)
             if prof:  # fixed stores; one screen's store only when the request names it
                 cities, chains = prof["cities"], prof["chains"]
@@ -434,7 +521,7 @@ def serve(port: int = 8765, open_browser: bool = True, lan: bool = False) -> Non
         cloud_store.pull([service.LIST_FILE, *(_list_file(p) for p in PROFILES.values()), AREA_FILE, CART_FILE])
         if cloud_store.PRICES_URL:  # before the port opens, so the first page already has prices
             cloud_store.fetch_prices(service.DATA / "prices.db")
-        if APP_PASSWORD and not AREA_FILE.exists():  # a fresh server: start with the area of the simple pages
+        if AUTH_ON and not AREA_FILE.exists():  # a fresh server: start with the area of the simple pages
             remember_area([c for p in PROFILES.values() for c in p["cities"]], None)
     os.environ["GC_RELOADED"] = "1"
     threading.Thread(target=_reload_on_change, args=(server,), daemon=True).start()

@@ -18,5 +18,11 @@ services:
         value: amirhalfon/grocery-data
       - key: APP_PASSWORD
         sync: false
+      - key: PASS_DANA
+        sync: false
+      - key: PASS_AMIR
+        sync: false
+      - key: PASS_YAEL
+        sync: false
       - key: HF_TOKEN
         sync: false
