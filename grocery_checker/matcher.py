@@ -33,6 +33,7 @@ class ListItem:
     barcode: str | None = None
     alts: list = field(default_factory=list)  # substitutes: more barcodes, any of them is fine
     cat: str = ""  # category she chose by hand ("# cat:x" in the list file)
+    optional: bool = False  # "# opt": nice to have – never decides which stores to go to
 
 
 @dataclass
@@ -85,6 +86,7 @@ def parse_list(text: str) -> list[ListItem]:
         line, _, comment = line.partition("#")
         line = line.strip()
         cat = re.search(r"\bcat:(\w+)", comment)
+        optional = bool(re.search(r"\bopt\b", comment))
         if not line or line.startswith("~"):  # "~" = kept in "my products", not in this shopping trip
             continue
         qty = 1.0
@@ -97,7 +99,7 @@ def parse_list(text: str) -> list[ListItem]:
         codes = list(dict.fromkeys(c.lstrip("0") for c in _BARCODE_RE.findall(line)))
         line = " ".join(_BARCODE_RE.sub(" ", line).split())
         items.append(ListItem(raw=line, query=line, qty=qty, barcode=codes[0] if codes else None, alts=codes[1:],
-                              cat=cat.group(1) if cat else ""))
+                              cat=cat.group(1) if cat else "", optional=optional))
     return items
 
 

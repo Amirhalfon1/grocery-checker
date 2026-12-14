@@ -117,16 +117,18 @@ def best_plans(matches: list[Match], max_stores: int, limit: int = 3, pref: dict
     stores, then favourite chains.
     """
     found = [m for m in matches if m.offers]
-    all_stores = sorted({s for m in found for s in m.offers})
-    candidates = _candidates(found, all_stores, max_stores, pref)
+    # the stores are chosen by the products she needs; "not essential" ones join only where they're sold
+    need = [m for m in found if not m.item.optional] or found
+    all_stores = sorted({s for m in need for s in m.offers})
+    candidates = _candidates(need, all_stores, max_stores, pref)
     plans: dict[tuple, Plan] = {}
     for k in range(1, max_stores + 1):
         for combo in combinations(candidates, k):
-            p = evaluate(combo, found, pref)
+            p = evaluate(combo, need, pref)
             old = plans.get(p.stores)
             if old is None or fav_score(p, pref) > fav_score(old, pref):
                 plans[p.stores] = p
-    ref = ref_prices(found)
+    ref = ref_prices(need)
     ranked = sorted(plans.values(), key=lambda p: (score(p, ref), len(p.missing), len(p.stores), -fav_score(p, pref)))
     # the stores are chosen by price; then products move to a favourite chain among them if it is close
     return [evaluate(p.stores, found, pref, lean=True) for p in ranked[:limit]]

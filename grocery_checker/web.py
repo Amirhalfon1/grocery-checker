@@ -43,7 +43,8 @@ def _user_token(user: str) -> str:
 
 
 _LOGIN_HTML = """<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>כניסה</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>תוף מרקט · כניסה</title>
+<link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>body{font-family:system-ui,sans-serif;background:#f6f7f4;display:grid;place-items:center;min-height:90vh;margin:0}
 form{background:#fff;padding:24px;border-radius:16px;box-shadow:0 2px 12px #0001;width:min(340px,92vw);box-sizing:border-box;text-align:center}
 input,button{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin-top:12px;border-radius:10px;border:1px solid #ccc}
@@ -52,7 +53,7 @@ input,button{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin-t
 .who input:checked+span{background:#e8f3ec;border-color:#2f7d4f;color:#1f5c38}
 .who input:focus-visible+span{outline:2px solid #2f7d4f}
 button{background:#2f7d4f;color:#fff;border:0;font-weight:700}.err{color:#b42318;margin-top:10px}</style></head>
-<body><form method="post" action="/login"><div style="font-size:40px">🛒</div><h2 style="margin:6px 0">סל קניות</h2>
+<body><form method="post" action="/login"><img src="/icon.svg" alt="" width="56" height="56"><h2 style="margin:6px 0">תוף מרקט</h2>
 <input type="hidden" name="next" value="{next}">{who}<input type="password" name="password" placeholder="סיסמה" autocomplete="current-password" required>
 <button>כניסה</button>{err}</form></body></html>"""
 
@@ -226,7 +227,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _logged_in(self) -> bool:
         path = self.path.partition("?")[0]
-        if path in ("/login", "/logout", "/manifest.webmanifest", "/icon.svg"):
+        if path in ("/login", "/logout", "/manifest.webmanifest", "/icon.svg", "/apple-touch-icon.png",
+                    "/apple-touch-icon-precomposed.png", "/icon-512.png"):
             return True
         if self._who() is not None:
             return True
@@ -354,8 +356,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
         elif self.path == "/manifest.webmanifest":
             self._send(200, (STATIC / "manifest.webmanifest").read_bytes(), "application/manifest+json")
-        elif self.path == "/icon.svg":
+        elif path == "/icon.svg":
             self._send(200, (STATIC / "icon.svg").read_bytes(), "image/svg+xml")
+        elif path in ("/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/icon-512.png"):
+            name = "icon-512.png" if path == "/icon-512.png" else "apple-touch-icon.png"
+            self._send(200, (STATIC / name).read_bytes(), "image/png")
         elif self.path.startswith("/api/update/status"):
             self._json({"running": JOB.running, "lines": list(JOB.lines)})
         else:

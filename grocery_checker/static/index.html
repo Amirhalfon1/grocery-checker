@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#085041">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="סל זול">
+<meta name="apple-mobile-web-app-title" content="תוף מרקט">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg">
-<title>סל קניות זול</title>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>תוף מרקט</title>
 <style>
   :root {
     --bg: #f4f5f7; --card: #fff; --ink: #18202f; --muted: #6b7280; --line: #e6e8ec;
@@ -25,7 +26,8 @@
   body { font-family: -apple-system, "Segoe UI", "Rubik", Arial, sans-serif; background: var(--bg); color: var(--ink); font-size: 15px; }
   header { position: sticky; top: 0; z-index: 20; padding: 12px 18px; padding-top: max(12px, env(safe-area-inset-top));
            background: var(--card); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
-  header h1 { margin: 0; font-size: 19px; }
+  header h1 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 7px; }
+  header h1 .logo { width: 26px; height: 26px; flex: none; }
   header .sub { color: var(--muted); font-size: 12px; }
   .hdr-actions { margin-inline-start: auto; display: flex; gap: 8px; min-width: 0; }
   .hdr-btn { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
@@ -200,6 +202,10 @@
   .crow .dots { border: 0; background: none; color: var(--muted); font-size: 20px; padding: 2px 4px; flex: none; }
   .crow .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
   .crow .chips .dl, .crow .chips .tag { margin: 0; }
+  .opt-miss { font-size: 12px; color: #9aa3ad; padding: 6px 14px 10px; }
+  .opt-row { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-bottom: 8px; }
+  .opt-row small { display: block; font-size: 12px; color: var(--muted); }
+  .tag.opt { background: #eceae4; color: #444441; }
   .cat-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
   .cat-row select { flex: 1; padding: 6px 8px; font-size: 16px; }
   .item .buy-n { display: block; font-size: 12px; margin-top: 4px; }
@@ -458,7 +464,7 @@
 </head>
 <body data-view="home">
 <header>
-  <h1>🛒 סל קניות זול</h1>
+  <h1><img class="logo" src="/icon.svg" alt=""> תוף מרקט</h1>
   <div class="hdr-actions">
     <button id="homeBtn" class="hdr-btn">🏠 בית</button>
     <button id="promosToggle" class="hdr-btn">🏷️ מבצעים בסניפים</button>
@@ -1093,6 +1099,7 @@ function parseText(text) {
   const items = [];
   for (let line of text.split("\n")) {
     const catM = line.match(/#.*\bcat:(\w+)/), atM = line.match(/#.*\bat:(\w+)/), unitM = line.match(/#.*\bunit:(\w+)/);
+    const opt = /#.*\bopt\b/.test(line);
     line = line.split("#")[0].trim();
     if (!line) continue;
     const active = !line.startsWith("~");
@@ -1102,13 +1109,15 @@ function parseText(text) {
     if (/^\d{8,}$/.test(line)) line = "@" + line;
     const codes = [...line.matchAll(/@(\d+)/g)].map((x) => x[1]);
     line = line.replace(/@\d+/g, " ").replace(/\s+/g, " ").trim();
-    items.push({ name: line, qty, pin: codes[0] || "", alts: codes.slice(1), info: null, active, cat: catM ? catM[1] : "", at: atM ? atM[1] : "", unit: unitM ? unitM[1] : "" });
+    items.push({ name: line, qty, pin: codes[0] || "", alts: codes.slice(1), info: null, active, opt: active && opt, cat: catM ? catM[1] : "", at: atM ? atM[1] : "", unit: unitM ? unitM[1] : "" });
   }
   return items;
 }
-const note = (i) => { const n = [i.cat && "cat:" + i.cat, i.at && "at:" + i.at, i.unit && "unit:" + i.unit].filter(Boolean).join(" "); return n ? " # " + n : ""; };
+// "opt" (not essential) is for this shopping trip only: it goes away when the product leaves the list
+const note = (i) => { const n = [i.cat && "cat:" + i.cat, i.at && "at:" + i.at, i.unit && "unit:" + i.unit, i.opt && i.active !== false && "opt"].filter(Boolean).join(" "); return n ? " # " + n : ""; };
 function toText() {
   return state.items.map((i) => {
+    if (i.active === false) i.opt = false;
     const name = (i.name || i.info?.name || "").trim();
     if (!name && !i.pin) return "";
     return (i.active === false ? "~ " : "") + name + (i.pin ? " @" + i.pin : "") + (i.alts || []).map((c) => " @" + c).join("") + (i.qty !== 1 ? " *" + i.qty : "") + note(i);
@@ -1643,7 +1652,7 @@ function itemHtml(i) {
 // her list: one compact row – picture, name, size and price, quantity, ⋯ (no tick box: she ticks in the cart)
 function compactHtml(i, it, { title, size, w, deal, open }) {
   const meta = [size ? esc(size) : "", w ? `<b class="pr-rng" dir="ltr">${range(w.min, w.max)}</b>${it.qty !== 1 ? " ליח׳" : ""}` : ""].filter(Boolean).join(" · ");
-  const chips = (w?.chains?.length === 1 ? `<span class="tag only">רק ב${esc(w.chains[0])}</span>` : "") + deal
+  const chips = (it.opt ? `<span class="tag opt">לא חובה</span>` : "") + (w?.chains?.length === 1 ? `<span class="tag only">רק ב${esc(w.chains[0])}</span>` : "") + deal
     + (it.alts?.length ? `<span class="tag alt">🔄 + ${it.alts.length} תחליפים</span>` : "");
   return `<div class="item crow" data-i="${i}">
     <div class="top">
@@ -1667,6 +1676,8 @@ function drawerHtml(it, active) {
   return `<div class="drawer">
       ${!PROFILE ? `<label class="cat-row">קטגוריה <select data-cat aria-label="שינוי קטגוריה">${CATS.map(([k, icon, label]) =>
         `<option value="${k}" ${catOf(it) === k ? "selected" : ""}>${icon} ${label}</option>`).join("")}</select></label>` : ""}
+      ${!PROFILE && active ? `<label class="opt-row"><span class="grow">לא חובה<small>לא ישפיע על בחירת הסופרים. אם נמכר באחד מהם – ייכנס לעגלה. לקנייה הזו בלבד.</small></span>
+        <input type="checkbox" class="sw" data-optsw ${it.opt ? "checked" : ""}></label>` : ""}
       ${it.pin ? `<div class="cmp-mini" data-cmpmini>${cmpMini(it)}</div>` : ""}
       <div class="acts">
         ${it.pin ? `<button data-a="cmp"><b>📊</b>השוואת מחירים</button>` : ""}
@@ -1805,6 +1816,11 @@ $("#items").addEventListener("change", (e) => {
     const it = state.items[+e.target.closest(".item").dataset.i];
     it.unit = e.target.value;
     renderItems(); saveListSoon(); return;
+  }
+  if (e.target.matches("[data-optsw]")) {
+    const it = state.items[+e.target.closest(".item").dataset.i];
+    it.opt = e.target.checked;
+    renderItems(); saveListSoon(); toast(it.opt ? "סומן כלא חובה · לא יקבע לאן ללכת" : "חזר להיות חובה"); return;
   }
   if (!e.target.matches("[data-cat]")) return;
   const it = state.items[+e.target.closest(".item").dataset.i];
@@ -2068,7 +2084,7 @@ function planHtml(plan) {
         <div class="line">
           <input type="checkbox" class="got" data-cart="${esc(planKey(it))}" data-cost="${it.price}" ${cart().got[planKey(it)] ? "checked" : ""} aria-label="לקחתי">
           ${withQty(thumb(it.item_code, !it.item_code || it.item_code.length < 8, "sm", it.raw), it.qty)}
-          <div class="what"><div class="a">${esc(it.raw)}${it.pin && it.item_code !== it.pin ? ` <span class="tag alt">🔄 תחליף</span>` : ""}</div>
+          <div class="what"><div class="a">${esc(it.raw)}${it.optional ? ` <span class="tag opt">לא חובה</span>` : ""}${it.pin && it.item_code !== it.pin ? ` <span class="tag alt">🔄 תחליף</span>` : ""}</div>
             ${it.deal ? `<span class="deal chip-1" title="${esc(it.deal.text)}">🏷️ ${esc(it.deal.price)}${it.deal.tags[1] ? " · " + esc(it.deal.tags[1]) : ""}${it.deal.until ? " · עד " + esc(it.deal.until.slice(0, 5)) : ""}</span>` : ""}
             ${it.upsell?.chains?.includes(s.chain) ? buyMoreHtml(it) : ""}${movesHtml(it, plan, s.key)}</div>
           <div class="num">${it.deal ? `<span class="was">${money(it.regular)}</span>` : ""}${money(it.price)}${unitHtml(it.unit)}</div>
@@ -2077,8 +2093,13 @@ function planHtml(plan) {
     </div>`).join("") + produceHtml(state.lastResult?.produce);
 }
 // products the cart's stores don't sell: at the top, with substitutes (the cart's stores first, then ⭐ chains)
+// "not essential" products the cart's stores don't sell: skipped quietly, one grey line
+function optMissHtml(plan) {
+  const o = plan.optional_missing || [];
+  return o.length ? `<div class="opt-miss">לא חובה · לא נמכר בסופרים של העגלה: ${o.map((x) => esc(x.raw)).join(" · ")}</div>` : "";
+}
 function missingHtml(plan) {
-  if (!plan.missing.length) return "";
+  if (!plan.missing.length) return optMissHtml(plan);
   const n = plan.missing.length, subs = (plan.missing_items || []).filter((x) => x.subs?.length).length;
   // 3 or more: one summary line that opens, so the cart itself stays on the screen
   const head = n >= 3
@@ -2095,7 +2116,7 @@ function missingHtml(plan) {
               ${it.pin ? `<button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">🔁 להחליף</button>` : ""}</div>`).join("")}</div>` : ""}</div>
           <div class="num">${it.price != null ? money(it.price) : ""}</div>
         </div>`).join("")}
-    ` + (n >= 3 ? `</details>` : `</div>`);
+    ` + (n >= 3 ? `</details>` : `</div>`) + optMissHtml(plan);
 }
 // the same keys as the list and "אני בסופר": barcode, or the line's text for products by name
 const planKey = (it) => /^\d+$/.test(it.ref || "") ? it.ref.replace(/^0+/, "") : "n:" + (it.ref || it.raw);

@@ -421,6 +421,7 @@ def _plan_dict(plan: Plan, found: list[Match], info: dict, names: dict, tips: di
                 "outside": (tips or {}).get(i),
                 "cheaper": (subs or {}).get(i, []),
                 "pin": found[i].item.barcode or "",
+                "optional": found[i].item.optional,
                 "ref": _ref(found[i]),
                 "unit": None if found[i].mode == "produce" else products.unit_price(
                     cost / qty, (base.get(o.item_code) or {}).get("base_qty"), (base.get(o.item_code) or {}).get("base_kind")),
@@ -437,8 +438,11 @@ def _plan_dict(plan: Plan, found: list[Match], info: dict, names: dict, tips: di
         })
     return {"total": plan.total, "stores": stores,
             "promo_savings": round(sum(it["regular"] - it["price"] for s in stores for it in s["items"]), 2),
-            "missing": [found[i].item.raw or found[i].label for i in plan.missing],
-            "missing_items": [_missing_row(found[i], names, (miss_subs or {}).get(i)) for i in plan.missing]}
+            "missing": [found[i].item.raw or found[i].label for i in plan.missing if not found[i].item.optional],
+            "missing_items": [_missing_row(found[i], names, (miss_subs or {}).get(i))
+                              for i in plan.missing if not found[i].item.optional],
+            # "not essential" products the plan's stores don't sell: simply skipped
+            "optional_missing": [_missing_row(found[i], names) for i in plan.missing if found[i].item.optional]}
 
 
 def _missing_row(m: Match, names: dict, subs: list | None = None) -> dict:
@@ -462,15 +466,16 @@ def _fav_alt(rec: Plan | None, singles: list[Plan], found: list, favorites: list
         cands = [p for p in singles if p.stores and p.stores[0][0] == chain and p.assignment]
         if not cands:
             continue
-        p = min(cands, key=lambda p: (len(p.missing), p.total))
+        need = lambda p: [i for i in p.missing if not found[i].item.optional]
+        p = min(cands, key=lambda p: (len(need(p)), p.total))
         both = [i for i in p.assignment if i in rec.assignment]
         cost = lambda plan: sum(found[i].offers[plan.assignment[i]].cost(found[i].item.qty) for i in both)
         saving = round(cost(rec) - cost(p), 2)
-        if saving < MIN_STORE_SAVING or len(p.missing) > max(3, len(found) // 4):
+        if saving < MIN_STORE_SAVING or len(need(p)) > max(3, len(found) // 4):
             continue
         name = lambda i: (pinfo.get(found[i].item_code) or {}).get("name") or found[i].item.raw or found[i].label
         return {"chain": CHAINS[chain].NAME, "key": chain, "saving": saving,
-                "missing_items": [name(i) for i in p.missing], "_plan": p}
+                "missing_items": [name(i) for i in need(p)], "_plan": p}
     return None
 
 
@@ -533,14 +538,21 @@ def compute_plan(list_text: str, city_names: list[str], chains: list[str] | None
     # the products they do carry. A store must carry at least half the list to be a "one store" option.
     ref = ref_prices(found)
     low = {i: min(o.cost(m.item.qty) for o in m.offers.values()) for i, m in enumerate(found)}
-    index = lambda p: p.total / (sum(low[i] for i in p.assignment) or 1)
     evaluated = [evaluate((s,), found, pref) for s in stores]
-    half = len(found) / 2
-    singles = sorted(evaluated, key=lambda p: (len(p.assignment) < half, round(index(p), 4), len(p.missing),
-                                               -fav_score(p, pref)))
+    # "not essential" products don't rank stores: only what she needs counts
+    need = {i for i, m in enumerate(found) if not m.item.optional} or set(range(len(found)))
+    index = lambda p: (sum(found[i].offers[p.assignment[i]].cost(found[i].item.qty) for i in p.assignment if i in need)
+                       / (sum(low[i] for i in p.assignment if i in need) or 1))
+    half = len(need) / 2
+    singles = sorted(evaluated, key=lambda p: (sum(1 for i in p.assignment if i in need) < half, round(index(p), 4),
+                                               sum(1 for i in p.missing if i in need), -fav_score(p, pref)))
     plans = best_plans(matches, max_stores, limit=1, pref=pref) if found else []
     single = singles[0] if singles and found else None
     split = plans[0] if plans and len(plans[0].stores) > 1 else None
+    if plans and len(plans[0].stores) == 1:
+        # one store is best overall (missing products cost a trip): recommend that one, not just the
+        # store that is cheapest per product – it may lack much of the list
+        single = plans[0]
     # products moved by hand to another store of the split: {item ref: "chain:store_id"}
     moved = 0
     if split and moves:
@@ -571,7 +583,7 @@ def compute_plan(list_text: str, city_names: list[str], chains: list[str] | None
         here = {CHAINS[k[0]].NAME for k in plan.stores}
         for i in plan.missing:
             m = found[i]
-            if m.item_code:
+            if m.item_code and not m.item.optional:
                 got = substitutes.find(db, m.item_code, lambda cs: _area_prices(db, cs, set(plan.stores) | fav_stores),
                                        limit=6, exclude={m.item_code, *m.item.alts}, any_price=True)
                 for x in got:
