@@ -941,7 +941,17 @@ async function renderStore() {
   if (st.pricesKey !== key) {
     st.pricesKey = key; st.prices = {};
     el.innerHTML = `<div class="st-head"><div class="grow"><b>${esc(s.chain_name)} ${esc(s.name)}</b></div></div><div class="card" style="margin-top:14px">בודקת מחירים בסניף…</div>`;
-    try { await storePrices(codes); } catch (e) { toast(e.message); }
+    try { await storePrices(codes); }
+    catch (e) {
+      // no prices = don't sort anything (otherwise everything looks "not sold here"); offer to try again
+      if (st.pricesKey === key) {
+        st.pricesKey = "";
+        el.innerHTML = `<div class="st-head"><div class="grow"><b>${esc(s.chain_name)} ${esc(s.name)}</b></div></div>
+          <div class="card" style="margin-top:14px">לא הצלחתי לטעון את המחירים בסניף (${esc(e.message)}).
+          <button class="primary" style="display:block;width:100%;margin-top:12px" data-st="retry">לנסות שוב</button></div>`;
+      }
+      return;
+    }
     if (st.pricesKey !== key) return;
   }
   const c = cart(), plan = planHere();
@@ -1012,6 +1022,7 @@ $("#view-store").addEventListener("click", (e) => {
   if (a === "change") { LS.set("gc-store", ""); pickStore(); }
   else if (a === "scan") { scan.mode = "store"; startScanner(); }
   else if (a === "done") finishShopping();
+  else if (a === "retry") renderStore();
 });
 // "כבר הולכת לשם": products from her library with a deal here, or cheapest in the area here
 const libCodes = () => [...new Set(state.items.filter((i) => i.active === false && i.pin).map(itKey))];
