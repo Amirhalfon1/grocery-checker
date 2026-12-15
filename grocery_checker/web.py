@@ -433,7 +433,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(geo.near_stores(cities))
             elif self.path == "/api/store_prices":
                 self._json(service.store_prices(str(body.get("chain", "")), int(body.get("store_id", 0)),
-                                                body.get("items") or [], cities, bool(body.get("club", False))))
+                                                body.get("items") or [], cities, bool(body.get("club", False)),
+                                                [str(c) for c in body.get("favorites") or []], chains))
             elif self.path == "/api/promo_stores":
                 self._json(service.promo_stores(str(body.get("city", "")), str(body.get("chain", ""))))
             elif self.path == "/api/promos":

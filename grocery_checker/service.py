@@ -922,7 +922,8 @@ def _unit_deal(d, shelf: float) -> float | None:
 
 
 def store_prices(chain: str, store_id: int, items: list[dict], city_names: list[str],
-                 include_club: bool = False) -> dict[str, dict]:
+                 include_club: bool = False, favorites: list[str] | None = None,
+                 chains: list[str] | None = None) -> dict[str, dict]:
     """Prices in the branch she is standing in, for her list (or one scanned product), next to the
     cheapest branch in the area. Comparisons are per unit (a deal counts at its own price per unit);
     "cost" is for the quantity on the list. items: [{"code", "qty"}]."""
@@ -945,6 +946,7 @@ def store_prices(chain: str, store_id: int, items: list[dict], city_names: list[
     out: dict[str, dict] = {}
     best: dict[str, dict] = {}
     units: dict[str, list] = {}  # every area branch's price per unit: the usual price is their median
+    by_chain: dict[str, dict] = {}  # code -> chain -> cheapest per unit in another branch: what she'd pay elsewhere
     codes = list(want)
     for i in range(0, len(codes), 500):
         chunk = codes[i:i + 500]
@@ -970,6 +972,10 @@ def store_prices(chain: str, store_id: int, items: list[dict], city_names: list[
                              "per100": products.unit_price(unit, b.get("base_qty"), b.get("base_kind"))}
             if key in info:
                 units.setdefault(code, []).append(unit)
+            if key in info and key[0] != here[0]:  # other chains: another branch of this one costs about the same
+                cb = by_chain.setdefault(code, {})
+                if key[0] not in cb or unit < cb[key[0]] - 0.005:
+                    cb[key[0]] = round(unit, 2)
             if key in info and (code not in best or unit < best[code]["unit"] - 0.005):
                 best[code] = {"unit": round(unit, 2), "chain": CHAINS[key[0]].NAME, "store": info[key]["name"],
                               "deal": _deal_dict(deal)["price"] if deal else None}
@@ -982,4 +988,12 @@ def store_prices(chain: str, store_id: int, items: list[dict], city_names: list[
             if row.get("shelf") is not None:
                 diff = row["unit_best"] - b["unit"]
                 row["pricey"] = row["unit_best"] >= b["unit"] * PRICEY and diff * max(row["qty"], 1) >= PRICEY_MIN
+        # where she'd buy it otherwise: her favourite chain (unless she is in it), else the cheapest chosen chain
+        cb = by_chain.get(code, {})
+        for group in (favorites or [], chains or []):
+            got = [(u, c) for c, u in cb.items() if c in group]
+            if got:
+                u, c = min(got)
+                row["ref"] = {"unit": u, "chain": CHAINS[c].NAME, "fav": group is favorites}
+                break
     return out
