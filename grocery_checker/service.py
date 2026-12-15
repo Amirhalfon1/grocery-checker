@@ -138,10 +138,12 @@ def _area_prices(db: DB, codes: list[str], stores: set) -> dict[str, dict]:
     for r in db.conn.execute(f"SELECT chain, store_id, item_code, price FROM prices WHERE item_code IN ({q})", codes):
         if (r["chain"], r["store_id"]) not in stores:
             continue
-        d = out.setdefault(r["item_code"], {"min": r["price"], "max": r["price"], "stores": 0, "chains": set()})
+        d = out.setdefault(r["item_code"], {"min": r["price"], "max": r["price"], "stores": 0, "chains": set(), "by_chain": {}})
         d["min"], d["max"] = min(d["min"], r["price"]), max(d["max"], r["price"])
         d["stores"] += 1
-        d["chains"].add(CHAINS[r["chain"]].NAME)
+        name = CHAINS[r["chain"]].NAME
+        d["chains"].add(name)
+        d["by_chain"][name] = min(d["by_chain"].get(name, r["price"]), r["price"])  # cheapest branch of each chain
     return out
 
 
@@ -212,7 +214,7 @@ def suggest(query: str, city_names: list[str], chains: list[str] | None, limit: 
         name = nm(r)
         entry = {"item_code": r["item_code"], "name": products.display_name(name), "brand": r["brand"], "size": r["size"],
                  "weighted": bool(r["is_weighted"]), "min": p["min"], "max": p["max"],
-                 "stores": p["stores"], "chains": set(p["chains"])}
+                 "stores": p["stores"], "chains": set(p["chains"]), "by_chain": dict(p["by_chain"])}
         if entry["weighted"]:
             key = normalize(name)
             if key in produce:
@@ -220,6 +222,8 @@ def suggest(query: str, city_names: list[str], chains: list[str] | None, limit: 
                 m["min"], m["max"] = min(m["min"], entry["min"]), max(m["max"], entry["max"])
                 m["stores"] += entry["stores"]
                 m["chains"] |= entry["chains"]
+                for c, v in entry["by_chain"].items():
+                    m["by_chain"][c] = min(m["by_chain"].get(c, v), v)
                 continue
             entry["item_code"] = ""  # no pin: compared by name in every chain
             produce[key] = entry
@@ -231,9 +235,20 @@ def suggest(query: str, city_names: list[str], chains: list[str] | None, limit: 
     for e in out:
         e["chains"] = sorted(e["chains"])
         e["deal"] = _best_area_deal(deals, e["item_code"], e["max"])
+        e["deals"] = _chain_deals(deals, e["item_code"], e["max"])  # each chain's own best deal (the search page filters by chain)
         b = sizes.get(e["item_code"]) or {}
         e["unit"] = products.unit_price(e["min"], b.get("base_qty"), b.get("base_kind"))  # the full results page sorts by it
     return out
+
+
+def _chain_deals(deals: dict, code: str, shelf: float) -> dict[str, dict]:
+    by = {}
+    for (chain, sid, c) in deals:
+        if c == code and chain not in by:
+            d = _best_area_deal({k: v for k, v in deals.items() if k[0] == chain and k[2] == code}, code, shelf)
+            if d:
+                by[chain] = d
+    return {d["chain"]: d for d in by.values()}
 
 
 def _best_area_deal(deals: dict, code: str, shelf: float) -> dict | None:

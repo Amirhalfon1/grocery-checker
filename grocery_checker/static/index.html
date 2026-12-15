@@ -175,7 +175,8 @@
   .srch-chips .chip { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px; font-size: 13px; white-space: nowrap; min-height: 0; }
   .srch-chips .chip span { color: var(--muted); font-size: 12px; } .srch-chips .chip.on { background: #085041; color: #fff; border-color: #085041; }
   .srch-chips .chip.on span { color: #cdeee2; }
-  .srch-opts { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 14px; font-size: 13px; color: var(--muted); }
+  .srch-opts { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 10px; padding: 8px 14px; font-size: 13px; color: var(--muted); }
+  #srchChain { flex: 1 1 100%; font-size: 14px; padding: 8px; }
   .srch-opts select { font-size: 13px; padding: 4px 6px; }
   .srch-list { background: var(--card); border-block: 1px solid var(--line); }
   .srch-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); }
@@ -1418,13 +1419,13 @@ $("#acList").addEventListener("mousedown", (e) => {
 document.addEventListener("click", (e) => { if (!e.target.closest(".ac")) closeAc(); });
 
 // ---------- all results for a search: a page of its own, with filters ----------
-const srch = { q: "", rows: [], cat: "", sort: "unit", deal: false };
+const srch = { q: "", rows: [], cat: "", sort: "unit", deal: false, chain: "" };
 async function openSearch(q) {
-  Object.assign(srch, { q, rows: [], cat: "", sort: "unit", deal: false });
+  Object.assign(srch, { q, rows: [], cat: "", sort: "unit", deal: false, chain: "" });
   const el = $("#srch"); el.hidden = false; document.documentElement.classList.add("scanning");
   history.pushState({ srch: 1 }, "");
   renderSearch(true);
-  try { srch.rows = (await fetchSuggest(q, 300)).map((r) => ({ ...r, cat: categorize(r.name, r.weighted) })); }
+  try { srch.rows = (await fetchSuggest(q, 300)).map((r) => ({ ...r, cat: searchCat(r.name, r.weighted) })); }
   catch (e) { toast(e.message); }
   renderSearch();
 }
@@ -1436,22 +1437,30 @@ function closeSearch(fromHistory) {
 window.addEventListener("popstate", () => closeSearch(true));
 function renderSearch(loading) {
   const el = $("#srch"), inList = new Set(state.items.filter((i) => i.active !== false && i.pin).map((i) => i.pin));
-  const cats = {}; srch.rows.forEach((r) => cats[r.cat] = (cats[r.cat] || 0) + 1);
-  let rows = srch.rows.filter((r) => (!srch.cat || r.cat === srch.cat) && (!srch.deal || r.deal));
-  const key = { unit: (r) => r.unit?.value ?? 1e9, price: (r) => r.min, rel: () => 0 }[srch.sort];
+  // one chain picked: only what it sells, at its own (cheapest branch) price
+  const ch = srch.chain, price = (r) => ch ? r.by_chain?.[ch] : r.min;
+  const unitOf = (r) => r.unit && price(r) != null ? { ...r.unit, value: r.unit.value * price(r) / r.min } : null;
+  const inChain = srch.rows.filter((r) => !ch || r.by_chain?.[ch] != null);
+  const cats = {}; inChain.forEach((r) => cats[r.cat] = (cats[r.cat] || 0) + 1);
+  const chains = {}; srch.rows.forEach((r) => Object.keys(r.by_chain || {}).forEach((c) => chains[c] = (chains[c] || 0) + 1));
+  const dealOf = (r) => ch ? r.deals?.[ch] : r.deal;
+  let rows = inChain.filter((r) => (!srch.cat || r.cat === srch.cat) && (!srch.deal || dealOf(r)));
+  const key = { unit: (r) => unitOf(r)?.value ?? 1e9, price: (r) => price(r), rel: () => 0 }[srch.sort];
   rows = [...rows].sort((a, b) => key(a) - key(b));
   const chip = (k, label, n) => `<button class="chip ${srch.cat === k ? "on" : ""}" data-scat="${k}">${label}${n != null ? ` <span>${n}</span>` : ""}</button>`;
   el.innerHTML = `<div class="srch-top"><button class="srch-back" data-sx aria-label="חזרה">${NI('<path d="M9 6l6 6-6 6"/>')}</button>
       <div class="grow"><b>${esc(srch.q)}</b> <span class="muted">${loading ? "מחפשת…" : `· ${rows.length} מוצרים`}</span></div></div>
     ${loading ? "" : `<div class="srch-chips">${chip("", "הכל")}${catOrder().filter(([k]) => cats[k]).map(([k, , label]) => chip(k, label, cats[k])).join("")}</div>
-    <div class="srch-opts"><label>מיון: <select id="srchSort"><option value="unit">הכי זול ל-100 גרם</option><option value="price">מחיר</option><option value="rel">רלוונטיות</option></select></label>
+    <div class="srch-opts"><select id="srchChain"><option value="">כל הרשתות</option>${Object.entries(chains).sort((a, b) => b[1] - a[1])
+        .map(([c, n]) => `<option value="${esc(c)}" ${c === ch ? "selected" : ""}>${esc(c)} (${n})</option>`).join("")}</select>
+      <label>מיון: <select id="srchSort"><option value="unit">הכי זול ל-100 גרם</option><option value="price">מחיר</option><option value="rel">רלוונטיות</option></select></label>
       <label><input type="checkbox" id="srchDeal" ${srch.deal ? "checked" : ""}> רק במבצע</label></div>
     <div class="srch-list">${rows.map((r) => {
       const i = srch.rows.indexOf(r), have = r.item_code && inList.has(r.item_code);
       return `<div class="srch-row">${thumb(r.item_code, r.weighted, "sm", r.name)}
         <div class="grow" style="min-width:0"><div class="t">${esc(r.name)}</div>
-          <div class="m">${range(r.min, r.max)}${r.unit ? ` · ${money(r.unit.value)} ל${r.unit.per === "יח׳" ? "" : "-"}${esc(r.unit.per)}` : ""} · ${r.chains.length === 1 ? `רק ב${esc(r.chains[0])}` : r.chains.length + " רשתות"}</div>
-          ${r.deal ? `<span class="srch-deal">${esc(r.deal.price)} · ${esc(r.deal.chain)}</span>` : ""}</div>
+          <div class="m">${ch ? money(price(r)) : range(r.min, r.max)}${unitOf(r) ? ` · ${money(unitOf(r).value)} ל${r.unit.per === "יח׳" ? "" : "-"}${esc(r.unit.per)}` : ""} · ${ch ? `ב${esc(ch)}` : r.chains.length === 1 ? `רק ב${esc(r.chains[0])}` : r.chains.length + " רשתות"}</div>
+          ${dealOf(r) ? `<span class="srch-deal">${esc(dealOf(r).price)} · ${esc(dealOf(r).chain)}</span>` : ""}</div>
         <button class="srch-add ${have ? "on" : ""}" data-sadd="${i}" aria-label="הוספה לרשימה">${have ? "✓" : "+"}</button></div>`;
     }).join("") || `<div class="muted" style="padding:20px;text-align:center">אין תוצאות בסינון הזה</div>`}</div>`}`;
   if (!loading) $("#srchSort").value = srch.sort;
@@ -1464,6 +1473,7 @@ $("#srch").addEventListener("click", (e) => {
 });
 $("#srch").addEventListener("change", (e) => {
   if (e.target.id === "srchSort") srch.sort = e.target.value;
+  if (e.target.id === "srchChain") { srch.chain = e.target.value; srch.cat = ""; }
   if (e.target.id === "srchDeal") srch.deal = e.target.checked;
   renderSearch();
 });
@@ -2009,6 +2019,9 @@ let CATS = [], CAT_RULES = [];
 function categorize(name, weighted) {
   let n = " " + (name || "").toLowerCase().replace(/["'`״׳]/g, (c) => (c === "'" ? "'" : "")).replace(/[-–,()]/g, " ").replace(/\s+/g, " ") + " ";
   n = n.replace(/ (ללא|בלי|דל|מופחת|ללא תוספת) סוכר/g, " ");  // "קולה ללא סוכר" is a drink, not sugar
+  // a bottle named by its first word ("יין … בציר 2023", "יין פירה רוזה") is alcohol, whatever else the name says
+  const head = n.trim().split(" ")[0];
+  if (CAT_RULES.some(([cat, words]) => cat === "alcohol" && words.some((w) => w.trim() === head))) return "alcohol";
   for (const [cat, words] of CAT_RULES) {
     // a keyword matches at a word start, also after a Hebrew prefix letter (ו/ה/ב/ל/מ/ש)
     if (words.some((w) => n.includes(" " + w) || [..."והבלמש"].some((p) => n.includes(" " + p + w)))) {
@@ -2017,6 +2030,32 @@ function categorize(name, weighted) {
     }
   }
   return weighted ? "produce" : "other";
+}
+// the full search page: the product's first word usually names what it is ("ריבת…", "תירס…"), so a small
+// dictionary of the most common first words decides first; the keyword rules are the fallback
+const HEAD_CAT = {
+  snacks: "עוגיות עוגת חטיף חטיפי שוקולד סוכריות וופל בייגלה פריכיות בונבוניירה ממתק קרקר",
+  canned: "רוטב ממרח שימורי זיתים זית טחינה מיונז חומוס ריבת ריבה דבש סילאן טונה",
+  drinks: "משקה מיץ נקטר מים סודה סירופ",
+  dairy: "גבינה גבינת יוגורט מעדן חלב ביצים גאודה",
+  coffee: "תה קפה קפסולות חליטת",
+  dry: "פסטה קמח אורז אטריות עדשים שקדים שקד אגוזים אגוז",
+  spices: "תבלין פפריקה מלח חומץ",
+  bread: "לחם לחמניות חלה פיתות",
+  meat: "פסטרמה נקניק נקניקיות סטייק חזה בשר פילה דג עוף כנפיים שוקיים סלמי קבב",
+  produce: "פטריות כרוב חסה",
+  alcohol: "בירה וודקה וויסקי ליקר ברנדי",
+};
+const HEAD_OF = {}; Object.entries(HEAD_CAT).forEach(([c, ws]) => ws.split(" ").forEach((w) => HEAD_OF[w] = c));
+const FROZEN_W = /(^| )(קפוא|קפואה|קפואים|מוקפא|מוקפאת|מוקפאים|סנפרוסט)( |$)/;
+const EITHER = new Set(["תירס", "שעועית", "אפונה", "עגבניות", "מלפפון", "מלפפונים"]);  // fresh, tinned or frozen
+function searchCat(name, weighted) {
+  const n = " " + (name || "").replace(/["'`״׳]/g, "").replace(/[-–,()]/g, " ").replace(/\s+/g, " ") + " ", head = n.trim().split(" ")[0];
+  const frozen = FROZEN_W.test(n.trim());
+  if (EITHER.has(head)) return frozen ? "frozen" : weighted || n.trim().split(" ").length <= 2 ? "produce" : "canned";
+  const c = HEAD_OF[head];
+  if (c) return frozen && (c === "meat" || c === "produce") ? "frozen" : c;
+  return categorize(name, weighted);
 }
 // main page: fruit & vegetables last (bought on the side, not part of the store walk)
 const catOrder = () => PROFILE ? CATS : [...CATS.filter(([k]) => k !== "produce"), ...CATS.filter(([k]) => k === "produce")];
