@@ -201,7 +201,7 @@ def suggest(query: str, city_names: list[str], chains: list[str] | None, limit: 
         rows.sort(key=lambda r: (not first_word_exact(r), not normalize(nm(r)).startswith(toks[0]),
                                  not short_produce(r), -r["store_count"], len(nm(r))))
         # a page limited to a couple of stores: most matches aren't sold there, so look further before cutting
-        rows = rows[:80] if ONLY_STORES.get() is None else rows[:3000]
+        rows = rows[:max(80, limit * 2)] if ONLY_STORES.get() is None else rows[:3000]
     prices = _area_prices(db, [r["item_code"] for r in rows], set(info))
     out: list[dict] = []
     produce: dict[str, dict] = {}  # sold-by-weight items use chain-internal codes: merge them by name
@@ -227,9 +227,12 @@ def suggest(query: str, city_names: list[str], chains: list[str] | None, limit: 
         if len(out) >= limit:
             break
     deals = promos.load(db, [e["item_code"] for e in out if e["item_code"]], set(info))
+    sizes = products.info(db, [e["item_code"] for e in out if e["item_code"]])
     for e in out:
         e["chains"] = sorted(e["chains"])
         e["deal"] = _best_area_deal(deals, e["item_code"], e["max"])
+        b = sizes.get(e["item_code"]) or {}
+        e["unit"] = products.unit_price(e["min"], b.get("base_qty"), b.get("base_kind"))  # the full results page sorts by it
     return out
 
 

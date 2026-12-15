@@ -44,7 +44,19 @@
     padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -8px 30px rgba(0,0,0,.18); } }
   @media (min-width: 900px) { #view-settings { top: 0; bottom: 0; left: 0; width: 420px; box-shadow: 8px 0 30px rgba(0,0,0,.15); } }
   body.promos-open #promosToggle { background: var(--ink); color: #fff; }
-  .promo { border-top: 1px solid var(--line); padding: 10px 0 2px; }
+  .promo { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-top: 10px; background: var(--card); }
+  .promo-h { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; background: #faeeda; color: #633806; padding: 8px 12px; }
+  .promo-h .pm-price { font-size: 16px; font-weight: 700; }
+  .promo-h .pm-meta { color: #854f0b; font-size: 12px; }
+  .promo-h .pm-new { background: #fff; color: #633806; border-radius: 999px; padding: 0 7px; font-size: 11px; font-weight: 600; }
+  .promo-h .pm-off { margin-inline-start: auto; font-weight: 700; font-size: 13px; color: #a32d2d; }
+  .promo .desc { font-size: 12px; color: var(--muted); padding: 6px 12px 0; }
+  .promo .line { padding: 8px 12px; border-bottom: 0; border-top: 1px solid var(--line); }
+  .promo .line:first-of-type { border-top: 0; }
+  .pm-fold > summary { list-style: none; cursor: pointer; text-align: center; font-size: 12px; color: var(--muted); padding: 8px; border-top: 1px solid var(--line); }
+  .pm-fold > summary::-webkit-details-marker { display: none; }
+  .pm-fold[open] > summary { display: none; }
+  .pm-best { color: var(--good); }
   #view-promos .chip { padding: 5px 11px; font-size: 13px; }
   #view-promos .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
   #view-promos .chip.on .muted { color: rgba(255,255,255,.7); }
@@ -57,14 +69,13 @@
   .pm-sort { color: var(--muted); white-space: nowrap; } .pm-sort select { padding: 3px 6px; font-size: 12px; width: auto; }
   .pm-tag { display: inline-block; border: 1px solid #fecaca; color: var(--bad); font-size: 12px; border-radius: 999px; padding: 1px 9px; font-weight: 600; }
   .pm-meta { font-size: 12px; color: var(--muted); }
-  .promo .line { border-bottom: 0; padding: 7px 0; }
   #out.busy { opacity: .45; pointer-events: none; transition: opacity .2s; }
   .unit-p { display: block; font-size: 11px; color: var(--muted); font-weight: 400; white-space: nowrap; }
   details.moves { margin-top: 3px; font-size: 12px; }
   details.moves summary { display: inline-block; list-style: none; cursor: pointer; color: #9aa3ad; font-size: 11px; }
   details.moves[open] summary { color: var(--ink); }
   details.moves .mv { display: block; margin-top: 4px; padding: 5px 10px; font-size: 12px; text-align: start; }
-  .pm-others { font-size: 12px; padding: 2px 0 6px; }
+  .pm-others { font-size: 12px; padding: 4px 12px 8px; }
   .pm-others summary { cursor: pointer; padding: 4px 0; }
   .buy-more { font-size: 12px; color: var(--muted); margin-top: 3px; }
   .buy-more .link { font-size: 12px; padding: 0 4px; font-weight: 600; color: var(--ink); }
@@ -97,8 +108,6 @@
     padding: 8px 12px; font-size: 13px; margin-bottom: 10px; background: #fff; }
   .pm-cmp { font-size: 12px; color: var(--muted); margin-top: 2px; } .pm-cmp.ok { color: var(--good); } .pm-cmp.fake { color: var(--bad); } .pm-cmp.pack { color: var(--ink); }
   .pm-pct { display: block; font-size: 11px; color: var(--bad); font-weight: 600; }
-  .promo-h { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .promo .desc { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .promo .line:last-child { border-bottom: 0; }
   .chip.on .muted { color: rgba(255,255,255,.75); }
   .deal.best-deal { background: var(--good-soft); color: var(--good); }
@@ -155,6 +164,27 @@
   .ac-list { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 30; background: #fff; border: 1px solid var(--line);
              border-radius: 12px; box-shadow: 0 12px 30px rgba(16,24,40,.12); max-height: 60vh; overflow: auto; }
   .ac-list[hidden], .results[hidden] { display: none; }
+  .ac-more { padding: 11px 12px; text-align: center; background: #e1f5ee; color: #085041; font-weight: 600; font-size: 14px; cursor: pointer; }
+  .srch { position: fixed; inset: 0; z-index: 55; background: var(--bg); overflow-y: auto; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .srch[hidden] { display: none; }
+  .srch-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; background: var(--card); border-bottom: 1px solid var(--line);
+              padding: calc(10px + env(safe-area-inset-top)) 12px 10px; font-size: 17px; }
+  .srch-top .muted { font-size: 13px; font-weight: 400; }
+  .srch-back { border: 0; background: none; padding: 6px; display: flex; color: var(--ink); min-height: 0; } .srch-back svg { width: 24px; height: 24px; }
+  .srch-chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px 4px; scrollbar-width: none; }
+  .srch-chips .chip { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px; font-size: 13px; white-space: nowrap; min-height: 0; }
+  .srch-chips .chip span { color: var(--muted); font-size: 12px; } .srch-chips .chip.on { background: #085041; color: #fff; border-color: #085041; }
+  .srch-chips .chip.on span { color: #cdeee2; }
+  .srch-opts { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 14px; font-size: 13px; color: var(--muted); }
+  .srch-opts select { font-size: 13px; padding: 4px 6px; }
+  .srch-list { background: var(--card); border-block: 1px solid var(--line); }
+  .srch-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); }
+  .srch-row:first-child { border-top: 0; }
+  .srch-row .t { font-size: 14px; } .srch-row .m { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .srch-deal { display: inline-block; margin-top: 4px; background: #faeeda; color: #633806; border-radius: 999px; padding: 1px 8px; font-size: 11px; }
+  .srch-add { flex: none; width: 36px; height: 36px; min-height: 0; border-radius: 50%; border: 1px solid #085041; background: var(--card); color: #085041;
+              font-size: 20px; padding: 0; line-height: 1; }
+  .srch-add.on { background: #085041; color: #fff; font-size: 16px; }
   .opt { display: flex; gap: 10px; align-items: center; padding: 8px 10px; cursor: pointer; border-bottom: 1px solid #f2f3f5; }
   .opt:last-child { border-bottom: 0; }
   .opt.active, .opt:hover { background: var(--accent-soft); }
@@ -196,6 +226,7 @@
   .crow .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
   .crow .chips .dl, .crow .chips .tag { margin: 0; }
   .opt-miss { font-size: 12px; color: #9aa3ad; padding: 6px 14px 10px; }
+  .oos-x { flex: none; border: 0; background: none; color: var(--muted); font-size: 15px; padding: 2px 4px 2px 0; margin-inline-start: 8px; min-height: 0; }
   .opt-row { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-bottom: 8px; }
   .opt-row small { display: block; font-size: 12px; color: var(--muted); }
   .tag.opt { background: #eceae4; color: #444441; }
@@ -534,13 +565,13 @@
 
   <section id="view-promos">
     <div class="card">
-      <h2 style="margin-top:0">🏷️ מבצעים</h2>
+      <h2 style="margin-top:0">מבצעים</h2>
       <div class="row" style="gap:8px"><select id="pmChain" class="grow"></select><select id="pmCity" style="flex:0 1 40%"></select></div>
       <div id="pmStores" style="margin-top:8px"></div>
       <div class="row" style="margin-top:8px"><input type="search" id="pmQ" class="grow" placeholder="חיפוש במבצעים…"></div>
       <div class="pm-chips" id="pmFilters">
-        <span class="chip" data-pf="best" title="רק מבצעים שאין להם מחיר זול יותר בערים וברשתות שבחרת">🏆 הכי זול באזור</span>
-        <span class="chip" data-pf="mine" title="מוצרים שיש לך ברשימה או במאגר">📝 מהרשימה שלי</span>
+        <span class="chip" data-pf="best" title="רק מבצעים שאין להם מחיר זול יותר בערים וברשתות שבחרת">הכי זול באזור</span>
+        <span class="chip" data-pf="mine" title="מוצרים שיש לך ברשימה או במאגר">מהרשימה שלי</span>
       </div>
       <div class="pm-chips" id="pmCats"></div>
       <div class="pm-bar"><span class="muted" id="pmCount"></span>
@@ -561,6 +592,7 @@
   <button class="nscan" id="navScan" aria-label="סריקת מוצר"></button>
   <button class="nv" id="navR"></button>
 </nav>
+<div class="srch" id="srch" hidden></div>
 <div class="toast" id="toast"></div>
 <div class="zoom" id="zoom" hidden></div>
 <div class="undo" id="undo" hidden><span id="undoMsg"></span><button id="undoBtn">ביטול</button></div>
@@ -921,14 +953,16 @@ async function renderStore() {
     let why = "", note = "";
     if (it.pin && (!p || p.shelf == null)) why = "לא נמכר בסניף הזה";
     else if (p && other && other.cost != null) {
-      const d = p.cost - other.cost;
-      if (TOO_PRICEY(p.cost, other.cost)) why = `יקר כאן בהרבה · בעגלה ב${other.chain} ${money(other.cost)}`;
-      else note = Math.abs(d) < 0.05 ? `<span class="nt">בעגלה: ב${esc(other.chain)} · אותו מחיר</span>`
-        : d < 0 ? `<span class="nt g">בעגלה: ב${esc(other.chain)} · כאן זול ב-<b class="nw">${money(-d)}</b></span>`
-        : `<span class="nt o">בעגלה: ב${esc(other.chain)} <b class="nw">${money(other.cost)}</b> · כאן <b class="nw">+${money(d)}</b></span>`;
+      const dealQ = p.deal?.min_qty > p.qty ? p.deal : null;  // e.g. 6 for ₪100 while the list says 4
+      const mine = dealQ ? p.unit_best * p.qty : p.cost, d = mine - other.cost;
+      const via = dealQ ? ` · במבצע ${esc(dealQ.price)}` : "";
+      if (TOO_PRICEY(mine, other.cost)) why = `יקר כאן בהרבה · בעגלה ב${other.chain} ${money(other.cost)}`;
+      else note = Math.abs(d) < 0.05 ? `<span class="nt">בעגלה: ב${esc(other.chain)} · אותו מחיר${via}</span>`
+        : d < 0 ? `<span class="nt g">בעגלה: ב${esc(other.chain)} · כאן זול ב-<b class="nw">${money(-d)}</b>${via}</span>`
+        : `<span class="nt o">בעגלה: ב${esc(other.chain)} <b class="nw">${money(other.cost)}</b> · כאן <b class="nw">+${money(d)}</b>${via}</span>`;
     } else if (p && !other && !(plan && plan.at[k]?.key === plan.key)) {
       const there = p.ref ? p.ref.unit * p.qty : null;
-      if (there != null ? TOO_PRICEY(p.cost, there) : p.pricey)
+      if (there != null ? TOO_PRICEY(p.unit_best * p.qty, there) : p.pricey)
         why = there != null ? `יקר כאן בהרבה · ב${p.ref.chain} ${money(there)}` : `יקר כאן בהרבה · ב${p.area.chain} ${money(p.area.unit)} ליח׳`;
     }
     (why && !c.got[k] ? skip : here).push({ it, k, p, why, note, inPlan: plan && it.pin && plan.at[k]?.key === plan.key });
@@ -1335,7 +1369,10 @@ function closeAc() { $("#acList").hidden = true; acActive = -1; }
 function renderAc() {
   const list = $("#acList");
   if (!acResults.length) { list.innerHTML = `<div class="opt muted">לא נמצא באזור. Enter יוסיף כטקסט חופשי.</div>`; list.hidden = false; return; }
-  list.innerHTML = acResults.map(optHtml).join(""); list.hidden = false;
+  const shown = PROFILE ? acResults : acResults.slice(0, 5);
+  list.innerHTML = shown.map(optHtml).join("") + (!PROFILE && acResults.length > 5
+    ? `<div class="ac-more" data-acmore>כל ${acResults.length > 40 ? "40+" : acResults.length} התוצאות ל״${esc($("#q").value.trim())}״ ›</div>` : "");
+  list.hidden = false;
   list.querySelectorAll(".opt").forEach((el) => el.classList.toggle("active", +el.dataset.i === acActive));
 }
 $("#q").addEventListener("input", () => {
@@ -1344,7 +1381,7 @@ $("#q").addEventListener("input", () => {
   if (q.length < 2) { closeAc(); return; }
   acTimer = setTimeout(async () => {
     const seq = ++acSeq;
-    try { const r = await fetchSuggest(q, PROFILE ? 40 : 8); if (seq !== acSeq) return; acResults = r; acActive = -1; renderAc(); }
+    try { const r = await fetchSuggest(q, PROFILE ? 40 : 41); if (seq !== acSeq) return; acResults = r; acActive = -1; renderAc(); }
     catch (e) { toast(e.message); }
   }, 180);
 });
@@ -1363,11 +1400,62 @@ $("#q").addEventListener("keydown", async (e) => {
   } else if (e.key === "Escape") closeAc();
 });
 $("#acList").addEventListener("mousedown", (e) => {
+  if (e.target.closest("[data-acmore]")) { e.preventDefault(); const q = $("#q").value.trim(); closeAc(); openSearch(q); return; }
   const el = e.target.closest(".opt[data-i]"); if (!el) return;
   e.preventDefault(); addSuggestion(acResults[+el.dataset.i]); $("#q").value = ""; closeAc();
 });
 document.addEventListener("click", (e) => { if (!e.target.closest(".ac")) closeAc(); });
 
+// ---------- all results for a search: a page of its own, with filters ----------
+const srch = { q: "", rows: [], cat: "", sort: "unit", deal: false };
+async function openSearch(q) {
+  Object.assign(srch, { q, rows: [], cat: "", sort: "unit", deal: false });
+  const el = $("#srch"); el.hidden = false; document.documentElement.classList.add("scanning");
+  history.pushState({ srch: 1 }, "");
+  renderSearch(true);
+  try { srch.rows = (await fetchSuggest(q, 300)).map((r) => ({ ...r, cat: categorize(r.name, r.weighted) })); }
+  catch (e) { toast(e.message); }
+  renderSearch();
+}
+function closeSearch(fromHistory) {
+  if ($("#srch").hidden) return;
+  $("#srch").hidden = true; document.documentElement.classList.remove("scanning");
+  if (!fromHistory && history.state?.srch) history.back();
+}
+window.addEventListener("popstate", () => closeSearch(true));
+function renderSearch(loading) {
+  const el = $("#srch"), inList = new Set(state.items.filter((i) => i.active !== false && i.pin).map((i) => i.pin));
+  const cats = {}; srch.rows.forEach((r) => cats[r.cat] = (cats[r.cat] || 0) + 1);
+  let rows = srch.rows.filter((r) => (!srch.cat || r.cat === srch.cat) && (!srch.deal || r.deal));
+  const key = { unit: (r) => r.unit?.value ?? 1e9, price: (r) => r.min, rel: () => 0 }[srch.sort];
+  rows = [...rows].sort((a, b) => key(a) - key(b));
+  const chip = (k, label, n) => `<button class="chip ${srch.cat === k ? "on" : ""}" data-scat="${k}">${label}${n != null ? ` <span>${n}</span>` : ""}</button>`;
+  el.innerHTML = `<div class="srch-top"><button class="srch-back" data-sx aria-label="חזרה">${NI('<path d="M9 6l6 6-6 6"/>')}</button>
+      <div class="grow"><b>${esc(srch.q)}</b> <span class="muted">${loading ? "מחפשת…" : `· ${rows.length} מוצרים`}</span></div></div>
+    ${loading ? "" : `<div class="srch-chips">${chip("", "הכל")}${catOrder().filter(([k]) => cats[k]).map(([k, , label]) => chip(k, label, cats[k])).join("")}</div>
+    <div class="srch-opts"><label>מיון: <select id="srchSort"><option value="unit">הכי זול ל-100 גרם</option><option value="price">מחיר</option><option value="rel">רלוונטיות</option></select></label>
+      <label><input type="checkbox" id="srchDeal" ${srch.deal ? "checked" : ""}> רק במבצע</label></div>
+    <div class="srch-list">${rows.map((r) => {
+      const i = srch.rows.indexOf(r), have = r.item_code && inList.has(r.item_code);
+      return `<div class="srch-row">${thumb(r.item_code, r.weighted, "sm", r.name)}
+        <div class="grow" style="min-width:0"><div class="t">${esc(r.name)}</div>
+          <div class="m">${range(r.min, r.max)}${r.unit ? ` · ${money(r.unit.value)} ל${r.unit.per === "יח׳" ? "" : "-"}${esc(r.unit.per)}` : ""} · ${r.chains.length === 1 ? `רק ב${esc(r.chains[0])}` : r.chains.length + " רשתות"}</div>
+          ${r.deal ? `<span class="srch-deal">${esc(r.deal.price)} · ${esc(r.deal.chain)}</span>` : ""}</div>
+        <button class="srch-add ${have ? "on" : ""}" data-sadd="${i}" aria-label="הוספה לרשימה">${have ? "✓" : "+"}</button></div>`;
+    }).join("") || `<div class="muted" style="padding:20px;text-align:center">אין תוצאות בסינון הזה</div>`}</div>`}`;
+  if (!loading) $("#srchSort").value = srch.sort;
+}
+$("#srch").addEventListener("click", (e) => {
+  if (e.target.closest("[data-sx]")) return closeSearch();
+  const c = e.target.closest("[data-scat]"); if (c) { srch.cat = c.dataset.scat; return renderSearch(); }
+  const a = e.target.closest("[data-sadd]");
+  if (a && !a.classList.contains("on")) { addSuggestion(srch.rows[+a.dataset.sadd]); renderSearch(); }
+});
+$("#srch").addEventListener("change", (e) => {
+  if (e.target.id === "srchSort") srch.sort = e.target.value;
+  if (e.target.id === "srchDeal") srch.deal = e.target.checked;
+  renderSearch();
+});
 function addSuggestion(r) {
   if (!r.item_code) addItem({ name: r.name, qty: 1, pin: "", info: { name: r.name, size: r.size, weighted: true, price: r.min } });
   else addItem({ name: r.name, qty: 1, pin: r.item_code, info: r });
@@ -2112,13 +2200,24 @@ function optMissHtml(plan) {
   const o = plan.optional_missing || [];
   return o.length ? `<div class="opt-miss">לא חובה · לא נמכר בסופרים של העגלה: ${o.map((x) => esc(x.raw)).join(" · ")}</div>` : "";
 }
+const oosKey = (plan) => [...plan.missing].sort().join("|");
+const oosHidden = () => JSON.parse(LS.get("gc-oos-hidden") || "[]");
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-oosx]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  LS.set("gc-oos-hidden", JSON.stringify([...oosHidden(), b.dataset.oosx].slice(-20)));
+  renderResult(); toast("הוסתר · נשאר רק בשורה אפורה");
+}, true);
 function missingHtml(plan) {
   if (!plan.missing.length) return optMissHtml(plan);
+  if (oosHidden().includes(oosKey(plan)))
+    return `<div class="opt-miss">לא נמכר בסופרים של העגלה: ${plan.missing.map(esc).join(" · ")}</div>` + optMissHtml(plan);
+  const x = `<button class="oos-x" data-oosx="${esc(oosKey(plan))}" aria-label="הסתרה">✕</button>`;
   const n = plan.missing.length, subs = (plan.missing_items || []).filter((x) => x.subs?.length).length;
   // 3 or more: one summary line that opens, so the cart itself stays on the screen
   const head = n >= 3
-    ? `<summary class="store-h"><span>⚠️ ${n} מוצרים לא נמכרים כאן${subs ? ` · ל-${subs} יש תחליף` : ""}</span><span class="link oos-open">הצג</span></summary>`
-    : `<div class="store-h"><span>⚠️ לא נמכר בסופרים של העגלה (${n})</span></div>`;
+    ? `<summary class="store-h"><span>⚠️ ${n} מוצרים לא נמכרים כאן${subs ? ` · ל-${subs} יש תחליף` : ""}</span><span class="link oos-open">הצג</span>${x}</summary>`
+    : `<div class="store-h"><span>⚠️ לא נמכר בסופרים של העגלה (${n})</span>${x}</div>`;
   return (n >= 3 ? `<details class="store out-of-stock top">` : `<div class="store out-of-stock top">`) + head + `
       ${(plan.missing_items || plan.missing.map((n) => ({ raw: n, qty: 1 }))).map((it) => `
         <div class="line">
@@ -2356,7 +2455,7 @@ function pmRenderFilters(cats) {
   const total = Object.values(cats).reduce((a, b) => a + b, 0);
   $("#pmCats").innerHTML = `<span class="chip ${pm.cat ? "" : "on"}" data-pc="">הכול</span>` +
     CATS.filter(([k]) => cats[k]).map(([k, icon, label]) =>
-      `<span class="chip ${pm.cat === k ? "on" : ""}" data-pc="${k}">${icon} ${label} <span class="muted" style="font-size:11px">${cats[k]}</span></span>`).join("");
+      `<span class="chip ${pm.cat === k ? "on" : ""}" data-pc="${k}">${label} <span class="muted" style="font-size:11px">${cats[k]}</span></span>`).join("");
   if (!total) $("#pmCats").innerHTML = "";
   $("#pmCats .chip.on")?.scrollIntoView({ inline: "nearest", block: "nearest" });
 }
@@ -2367,8 +2466,8 @@ function pmItemHtml(it) {
     ${thumb(it.item_code, it.weighted, "md", it.name)}
     <div class="what"><div class="a">${esc(it.name)}</div>
       ${it.better ? `<div class="pm-cmp" title="${esc(it.better.store)}">זול יותר ב${esc(it.better.chain)}: ${money(it.better.unit)}${it.qty > 1 ? ` ליח׳` : ""}</div>`
-        : it.best ? `<div class="pm-cmp ok">🏆 הכי זול באזור</div>` : ""}
-      ${it.pack ? `<div class="pm-cmp pack">📦 משתלם יותר: ${esc(it.pack.size || it.pack.name)} ב-${money(it.pack.price)} = ${money(it.pack.unit.value)} ל${it.pack.unit.per === "יח׳" ? "" : "-"}${esc(it.pack.unit.per)}</div>` : ""}
+        : it.best ? `<div class="pm-cmp ok">הכי זול באזור</div>` : ""}
+      ${it.pack ? `<div class="pm-cmp pack">משתלם יותר: ${esc(it.pack.size || it.pack.name)} ב-${money(it.pack.price)} = ${money(it.pack.unit.value)} ל${it.pack.unit.per === "יח׳" ? "" : "-"}${esc(it.pack.unit.per)}</div>` : ""}
       ${it.real === false ? `<div class="pm-cmp fake">לא מבצע אמיתי: ב-${esc(it.low.day)} עלה ${money(it.low.price)} בלי מבצע</div>` : ""}</div>
     <div class="num">${it.after != null ? `<span class="was">${money(it.before)}</span>${money(it.after)}${it.weighted ? `<div class="muted" style="font-size:11px">לק״ג</div>` : ""}${pct >= 1 ? `<span class="pm-pct">‎-${pct}%</span>` : ""}` : money(it.before)}${unitHtml(it.unit)}</div>
     ${inList ? `<button class="plus on" disabled title="כבר ברשימת הקניות">✓</button>`
@@ -2398,12 +2497,15 @@ async function pmLoad(more = false) {
   pmRenderFilters(res.cats);
   res.promos.forEach((p) => [...p.items, ...(p.others || [])].forEach((it) => { it._stores = p.stores; }));
   const names = Object.fromEntries(pm.stores.map((s) => [s.store_id, s.name]));
+  const off = (p) => Math.max(0, ...p.items.map((it) => it.after != null && it.before ? Math.round((1 - it.after / it.before) * 100) : 0));
   const html = res.promos.map((p) => `
     <div class="promo">
-      <div class="promo-h"><span class="pm-tag">${esc(p.price)}</span>${p.tags.map((t) => `<span class="pm-meta">· ${esc(t)}</span>`).join("")}
-        <span class="pm-meta">· ${p.new ? "<b>חדש</b> · " : ""}עד ${esc((p.until || "—").slice(0, 5))}</span></div>
+      <div class="promo-h"><span class="pm-price">${esc(p.price)}</span>${p.tags.map((t) => `<span class="pm-meta">${esc(t)}</span>`).join("")}
+        <span class="pm-meta">עד ${esc((p.until || "—").slice(0, 5))}</span>${p.new ? `<span class="pm-new">חדש</span>` : ""}
+        ${off(p) >= 1 ? `<span class="pm-off">‎-${off(p)}%</span>` : ""}</div>
       <div class="desc">${esc(p.description)}${pm.selected.length > 1 && p.stores.length < pm.selected.length ? ` · רק ב${esc(p.stores.map((id) => names[id]).join(", "))}` : ""}</div>
-      ${p.items.map(pmItemHtml).join("")}
+      ${p.items.slice(0, 2).map(pmItemHtml).join("")}
+      ${p.items.length > 2 ? `<details class="pm-fold"><summary>ועוד ${p.items.length - 2} מוצרים במבצע ▾</summary>${p.items.slice(2).map(pmItemHtml).join("")}</details>` : ""}
       ${pmOthersHtml(p)}
     </div>`).join("");
   if (more) $("#pmList").insertAdjacentHTML("beforeend", html);
