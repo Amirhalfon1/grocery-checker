@@ -64,17 +64,17 @@ class UpdateJob:
         self.lines: list[str] = []
         self.running = False
 
-    def start(self, cities: list[str], chains: list[str] | None, force: bool) -> bool:
+    def start(self, cities: list[str], chains: list[str] | None, force: bool, max_age_hours: float = 12) -> bool:
         with self.lock:
             if self.running:
                 return False
             self.running, self.lines = True, []
-        threading.Thread(target=self._run, args=(cities, chains, force), daemon=True).start()
+        threading.Thread(target=self._run, args=(cities, chains, force, max_age_hours), daemon=True).start()
         return True
 
-    def _run(self, cities, chains, force):
+    def _run(self, cities, chains, force, max_age_hours):
         try:
-            service.run_update(cities, chains, self.lines.append, force=force)
+            service.run_update(cities, chains, self.lines.append, force=force, max_age_hours=max_age_hours)
             if not cloud_store.PRICES_URL and set(service.check_chains(chains)) & set(sync.LOCAL_CHAINS):
                 sync.push_local(service.DATA / "prices.db", cities, self.lines.append)
         except Exception as e:  # surface any failure in the UI log
@@ -142,6 +142,30 @@ def _daily_update() -> None:
         except Exception as e:  # never let the background loop die
             print(f"עדכון יומי נכשל: {e}", flush=True)
         time.sleep(600)
+
+
+def _opened(cities: list[str], chains: list[str] | None) -> dict:
+    """The app was opened: refresh the prices in the background. "stamp" changes when new ones are in."""
+    if cloud_store.PRICES_URL:
+        threading.Thread(target=cloud_store.refresh, args=(service.DATA / "prices.db",), daemon=True).start()
+        return {"running": True, "stamp": cloud_store._stamp}
+    stamps = [s["fetched_at"] or "" for s in coverage(cities, chains)] if cities else []
+    old = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 6 * 3600))
+    if stamps and min(stamps) < old and not JOB.running and time.time() - _opened.at > 6 * 3600:
+        _opened.at = time.time()  # a branch that keeps failing doesn't restart the download on every visit
+        JOB.start(cities, chains, False, 6)
+    return _prices_stamp(cities, chains)
+
+
+def _prices_stamp(cities: list[str], chains: list[str] | None) -> dict:
+    if cloud_store.PRICES_URL:
+        return {"running": cloud_store._checking.locked(), "stamp": cloud_store._stamp}
+    if JOB.running:
+        return {"running": True, "stamp": ""}
+    return {"running": False, "stamp": max((s["fetched_at"] or "" for s in coverage(cities, chains)), default="")}
+
+
+_opened.at = 0.0
 
 
 def _prefetch_images() -> None:
@@ -450,6 +474,10 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/update":
                 service.city_filter(service.open_cities(), cities)  # validate before starting
                 self._json({"started": JOB.start(cities, chains, bool(body.get("force")))})
+            elif self.path == "/api/prices-stamp":
+                self._json(_prices_stamp(cities, chains))
+            elif self.path == "/api/opened":
+                self._json(_opened(cities, chains))
             elif self.path == "/api/coverage":
                 self._json(coverage(cities, chains))
             else:

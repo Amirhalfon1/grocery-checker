@@ -9,10 +9,12 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import threading
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 
 _API = "https://huggingface.co"
@@ -158,6 +160,42 @@ def fetch_prices(db_path: Path) -> bool:
     _stamp = stamp
     print(f"מחירים מ-{stamp} נטענו ({time.time() - t:.0f} שניות)", flush=True)
     return True
+
+
+_checking = threading.Lock()
+_asked = 0.0  # when GitHub was last asked to prepare new prices
+
+
+def refresh(db_path: Path) -> None:
+    """She opened the app: load newer prices if they are published; if the published ones are over
+    7 hours old, ask GitHub to prepare new ones (about half an hour; at most about 3 times a day)."""
+    if not _checking.acquire(blocking=False):
+        return
+    try:
+        fetch_prices(db_path)
+        _ask_for_prices()
+    finally:
+        _checking.release()
+
+
+def _ask_for_prices() -> None:
+    global _asked
+    token = os.environ.get("GC_GITHUB_TOKEN", "")  # set by the owner on the server; without it only the fixed hours
+    repo = re.match(r"https://github\.com/([^/]+/[^/]+)/", PRICES_URL)
+    if not token or not repo or not _stamp or time.time() - _asked < 2 * 3600:
+        return
+    if time.time() - datetime.fromisoformat(_stamp).timestamp() < 7 * 3600:
+        return
+    _asked = time.time()
+    try:
+        urllib.request.urlopen(urllib.request.Request(
+            f"https://api.github.com/repos/{repo.group(1)}/actions/workflows/prices.yml/dispatches",
+            data=b'{"ref": "main"}', method="POST",
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+                     "User-Agent": "grocery-checker"}), timeout=30).close()
+        print("התבקש עדכון מחירים מ-GitHub", flush=True)
+    except Exception as e:
+        print(f"בקשת עדכון מחירים נכשלה: {e}", flush=True)
 
 
 def prices_loop(db_path: Path) -> None:

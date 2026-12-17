@@ -1437,8 +1437,27 @@ const area = () => PROFILE ? { cities: PROFILE.cities, chains: PROFILE.chains } 
 const resetWatch = () => { state.watch = {}; state.watchAt = Date.now(); };
 // the server refreshes prices and deals daily: a page left open picks up the new deals when she comes back to it
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && state.watchAt && Date.now() - state.watchAt > 3 * 3600e3) { resetWatch(); renderItems(); }
+  if (document.visibilityState !== "visible") return;
+  if (state.watchAt && Date.now() - state.watchAt > 3 * 3600e3) { resetWatch(); renderItems(); }
+  freshPrices();
 });
+// opening the app (or coming back to it) refreshes the prices quietly; she keeps working meanwhile
+const fresh = { at: 0, timer: 0, stamp: null };
+async function freshPrices() {
+  if (PROFILE || !state.selectedCities.length || Date.now() - fresh.at < 15 * 60e3) return;
+  fresh.at = Date.now(); clearTimeout(fresh.timer);
+  let tries = 0;
+  const check = async () => {
+    const r = await api(tries ? "/api/prices-stamp" : "/api/opened", area()).catch(() => null);
+    if (!r) return;
+    if (r.stamp && fresh.stamp === null && !tries) fresh.stamp = r.stamp;
+    else if (r.stamp && r.stamp !== fresh.stamp) {
+      fresh.stamp = r.stamp; refreshCoverage(); resetWatch(); renderItems(); toast("המחירים התעדכנו"); return;
+    }
+    if (r.running && ++tries < 60 && document.visibilityState === "visible") fresh.timer = setTimeout(check, 30e3);
+  };
+  check();
+}
 
 async function refreshCoverage() {
   if (!state.selectedCities.length) { $("#coverage").textContent = "לא נבחרה עיר"; return; }
@@ -2785,6 +2804,7 @@ if (window.ME) { $("#meRow").hidden = false; $("#meRow").innerHTML = `👤 ${esc
     state.items.forEach((i) => { if (i.pin && info[i.pin]) i.info = info[i.pin]; });
     renderItems();
   }
+  freshPrices();
   const s = await api("/api/update/status");
   if (s.running) { $("#logBox").hidden = false; pollUpdate(); }
   // the deals page takes the longest to prepare: get the chain she last looked at ready in the background
