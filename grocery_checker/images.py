@@ -17,7 +17,7 @@ from grocery_checker.net import fetch
 
 _lock = threading.Lock()
 _shufersal_slots = threading.Semaphore(2)  # the page loads many pictures at once: be gentle with the site
-SOURCES = "v6"  # bump when a source is added: cached misses are tried again once
+SOURCES = "v7"  # bump when a source is added: cached misses are tried again once
 
 
 def _rami_levy(code: str) -> bytes | None:
@@ -33,14 +33,18 @@ def _super_pharm(code: str) -> bytes | None:
 _shops: dict[str, str] | None = None
 
 
-def _from_shops(code: str, width: int = 256) -> bytes | None:
-    """Small shops with an open catalog, and Victory pictures whose address isn't the barcode:
-    the addresses were collected once by picture_shops.py, so this costs a single request."""
+def _addresses() -> dict[str, str]:
     global _shops
     if _shops is None:
         file = Path(__file__).with_name("pictures.json")
         _shops = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
-    where = _shops.get(code)
+    return _shops
+
+
+def _from_shops(code: str, width: int = 256) -> bytes | None:
+    """Small shops with an open catalog, and Victory pictures whose address isn't the barcode:
+    the addresses were collected once by picture_shops.py, so this costs a single request."""
+    where = _addresses().get(code)
     if not where:
         return None
     if where.startswith("v:"):
@@ -82,8 +86,12 @@ def _shufersal(code: str) -> bytes | None:
 
 
 def get(cache_dir: Path, code: str) -> bytes | None:
-    if not code.isdigit() or len(code) < 8:  # chain-internal codes (produce etc.) have no images
+    known = _addresses().get(code, "")
+    if not code.isdigit() or (len(code) < 8 and not known):  # a chain's own code
         return None
+    if known.startswith("="):  # a shortened barcode: the picture of the full one
+        bad = cache_dir / f"{code}.none"
+        return None if bad.exists() and bad.read_text() == "bad" else get(cache_dir, known[1:])
     cache_dir.mkdir(parents=True, exist_ok=True)
     img, miss = cache_dir / f"{code}.jpg", cache_dir / f"{code}.none"
     if img.exists():
@@ -93,7 +101,8 @@ def get(cache_dir: Path, code: str) -> bytes | None:
         if miss.read_text() in ("bad", SOURCES):
             return None
         miss.unlink(missing_ok=True)
-    for source in (_rami_levy, _super_pharm, _victory, _from_shops, _shufersal):
+    # a short code means something else in every chain: only the address collected for it
+    for source in (_rami_levy, _super_pharm, _victory, _from_shops, _shufersal) if len(code) >= 8 else (_from_shops,):
         try:
             data = source(code)
         except Exception:
@@ -108,9 +117,10 @@ def get(cache_dir: Path, code: str) -> bytes | None:
 
 def get_large(cache_dir: Path, code: str) -> bytes | None:
     """A sharper picture for the enlarged view (Rami Levy has 1024px); otherwise the regular one."""
-    if not code.isdigit() or len(code) < 8:
-        return None
     small = get(cache_dir, code)
+    known = _addresses().get(code, "")
+    if known.startswith("="):
+        code = known[1:]
     if not small:
         return None  # no picture, or she marked it as wrong
     big_dir = cache_dir / "large"
@@ -118,6 +128,13 @@ def get_large(cache_dir: Path, code: str) -> bytes | None:
     big = big_dir / f"{code}.jpg"
     if big.exists():
         return big.read_bytes()
+    if len(code) < 8:
+        data = _from_shops(code, 640)
+        if not _is_image(data):
+            return small
+        with _lock:
+            big.write_bytes(data)
+        return data
     try:
         data = fetch(f"https://img.rami-levy.co.il/product/{code}/large.jpg", timeout=10, retries=0)
     except Exception:

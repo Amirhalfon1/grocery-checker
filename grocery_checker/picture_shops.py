@@ -94,6 +94,53 @@ def _victory_page(url: str) -> tuple[str, str] | None:
     return code, "v:" + path
 
 
+def _full_codes(db) -> dict[str, str]:
+    """Some chains write a shortened barcode ("1121894" for 7290001121894): "=" + the full one.
+    Only when both names share most words, as short numbers also serve as a chain's own codes."""
+    words = lambda n: {w for w in re.findall(r"[א-תa-z0-9%]+", (n or "").lower()) if len(w) > 1}
+    names = dict(db.execute("SELECT item_code, name FROM products WHERE NOT is_weighted"))
+    out = {}
+    for code, name in names.items():
+        full = "729000" + code.zfill(7)
+        if 5 <= len(code) <= 7 and code.isdigit() and full in names:
+            a, b = words(name), words(names[full])
+            if len(a & b) >= 2 and len(a & b) >= 0.6 * min(len(a), len(b)):
+                out[code] = "=" + full
+    return out
+
+
+_FILLER = set("קג ק ג במשקל משקל ארוז ארוזה ארוזים מחיר לקג גר של עם טרי טריה טריים ישראל תוצרת מהדרין כשר מובחר "
+              "שקיל יח סוג א בלדי במגש מגש תפזורת בתפזורת".split())
+
+
+def _bare(name: str) -> frozenset[str]:
+    """"פלפל אדום ישראל" and "פלפל אדום במשקל" are the same thing; "קפוא" stays, it is another product."""
+    return frozenset(w for w in re.findall(r"[א-ת0-9%]+", re.sub(r"[\"'`׳״]", "", name or "")) if w not in _FILLER)
+
+
+def _weighed(db) -> dict[str, str]:
+    """Fruit, vegetables, meat, fish and cheese by weight have a different code in every chain:
+    Victory's pictures of them, for every product with the same name."""
+    from grocery_checker import images
+
+    def find(row):
+        for code in dict.fromkeys((row[0], "729000" + row[0].zfill(7))):
+            for path in (f"gs1/{code}/360/{code}_1.jpg", f"media/product-images/{code}/{code}.jpg"):
+                try:
+                    if images._is_image(images._victory_resized(path, 64)):
+                        return _bare(row[1]), path
+                except Exception:  # not there
+                    pass
+        return None
+
+    rows = db.execute("SELECT p.item_code, max(p.name) FROM prices p JOIN products q USING (item_code) "
+                      "WHERE p.chain = 'victory' AND q.is_weighted GROUP BY 1").fetchall()
+    with ThreadPoolExecutor(4) as ex:
+        by_name = {r[0]: r[1] for r in ex.map(find, rows) if r and r[0]}
+    return {c: "v:" + by_name[_bare(n)] for c, n in db.execute("SELECT item_code, name FROM products WHERE is_weighted")
+            if _bare(n) in by_name}
+
+
 def build(db_path: Path, log=print) -> None:
     db = sqlite3.connect(db_path)
     known = {r[0] for r in db.execute("SELECT item_code FROM products")}
@@ -106,6 +153,7 @@ def build(db_path: Path, log=print) -> None:
             found = {**got, **found}
         except Exception as e:  # one shop down: keep what we had from before
             log(f"{host}: נכשל ({e})")
+    found = {**_full_codes(db), **_weighed(db), **found}
     urls = re.findall(r"<loc>([^<]+)", _get(VICTORY + "/sitemap/products.xml")[0])
     with ThreadPoolExecutor(3) as ex:
         for i, r in enumerate(ex.map(_victory_page, urls)):

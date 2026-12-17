@@ -751,7 +751,7 @@ window.imgNo = (el) => { imgNone.add(el.dataset.code); el.remove(); };
 function thumb(code, weighted, cls = "", name = "") {
   const kind = kindOf(name || "", !!weighted), emoji = kind === "leaf" && !PROFILE ? produceEmoji(name) : "";
   const icon = emoji || `<svg class="kind" viewBox="0 0 24 24" aria-hidden="true">${KIND_ICONS[kind]}</svg>`;
-  const img = code && code.length >= 8 && !imgNone.has(code)
+  const img = code && code.length >= 4 && !imgNone.has(code)
     ? `<img src="/api/image/${code}" data-code="${code}" class="${imgHave.has(code) ? "in" : ""}" loading="lazy" decoding="async" alt="" title="לחצי להגדלה" onload="imgOk(this)" onerror="imgNo(this)">` : "";
   return `<div class="thumb ${cls} ${emoji ? "" : "k-" + (KIND_TINT[kind] || "n")}">${icon}${img}</div>`;
 }
