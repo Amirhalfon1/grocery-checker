@@ -160,7 +160,12 @@
   /* thumbnails */
   .thumb { position: relative; width: 48px; height: 48px; flex: none; border-radius: 10px; background: #f1f3f5;
            display: flex; align-items: center; justify-content: center; font-size: 22px; overflow: hidden; }
-  .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+  .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; opacity: 0; transition: opacity .15s; }
+  .thumb img.in { opacity: 1; }
+  .thumb .kind { width: 58%; height: 58%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .thumb.thumb.k-n { background: #f1f3f5; color: #5f6b7a; } .thumb.thumb.k-y { background: #fdf5dc; color: #8a6410; } .thumb.thumb.k-o { background: #fdeee0; color: #95500f; }
+  .thumb.thumb.k-r { background: #fbeaea; color: #98383a; } .thumb.thumb.k-b { background: #e8f1fb; color: #2b5f95; } .thumb.thumb.k-t { background: #e3f4f1; color: #17695c; }
+  .thumb.thumb.k-p { background: #f8eaf1; color: #8d3d66; } .thumb.thumb.k-g { background: #eaf4e2; color: #3f6d1c; }
   .thumb.sm { width: 36px; height: 36px; font-size: 17px; border-radius: 8px; }
 
   /* autocomplete */
@@ -650,12 +655,103 @@ function produceEmoji(name) {
   const n = " " + String(name || "").replace(/[-–,()]/g, " ");
   return (PRODUCE_EMOJI.find(([re]) => re.test(n)) || [])[1] || "";
 }
+// a product without a picture gets a small line icon of its kind (cheese, meat, shampoo…), never an empty box
+const KIND_ICONS = {
+  cheese: '<path d="M3 11 14 5c4 0 7 3 7 6v8H3zM3 11h18"/><circle cx="9" cy="15" r="1.3"/><circle cx="15.5" cy="15.5" r="1"/>',
+  milk: '<path d="M8 3h8v3l2 4v11H6V10l2-4zM8 6h8M6 11h12"/>',
+  yogurt: '<path d="M5 7h14l-2 14H7zM4 7h16M6 12h12"/>',
+  egg: '<path d="M12 3c3.5 0 6 6 6 10.5a6 6 0 0 1-12 0C6 9 8.5 3 12 3z"/>',
+  meat: '<path d="M13 4c5 0 8 3 8 7 0 5-5 9-11 9-4 0-7-2-7-5s3-3 5-5 2-6 5-6z"/><circle cx="14.5" cy="9.5" r="2"/>',
+  chicken: '<path d="M14 4c4 0 6 3 6 6 0 4-4 6-7 6-1.5 0-2.5-.5-3.5 0L7 18.5M14 4c-4 0-6 4-6 7 0 1.5.5 2.5 0 3.5L5.5 17"/><path d="M7 18.5a1.8 1.8 0 1 1-2 2 1.8 1.8 0 1 1 .5-3.5"/>',
+  fish: '<path d="M3 12c3-5 10-6 14-1l4-3v8l-4-3c-4 5-11 4-14-1z"/><circle cx="7.5" cy="11.3" r=".6"/>',
+  bread: '<path d="M6 10a3.5 3.5 0 0 1 1-7h10a3.5 3.5 0 0 1 1 7v10H6zM10 8v0M14 8v0"/>',
+  pizza: '<path d="M12 21 3 6c6-3 12-3 18 0zM5 9.5c5-2 9-2 14 0"/><circle cx="10" cy="12.5" r="1"/><circle cx="13.5" cy="14" r="1"/>',
+  spray: '<path d="M9 10h6l1 3v8H8v-8zM10 10V6h4v4M10 6V3h6l1 2M20 4v0M20 7v0"/>',
+  paper: '<ellipse cx="8" cy="8" rx="4" ry="5"/><circle cx="8" cy="8" r="1"/><path d="M8 3h8c2 0 4 2 4 5v12h-8V8"/>',
+  baby: '<path d="M8 10h8v9a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2zM8 10l1-3h6l1 3M10.5 7c0-2 0-4 1.5-4s1.5 2 1.5 4M8 14h3M8 17h3"/>',
+  care: '<path d="M7 11h10v10H7zM10 11V7h4v4M12 7V4h5M7 15h10"/>',
+  pill: '<rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="m9.5 9.5 5 5"/>',
+  spices: '<path d="M8 9h8l1 12H7zM9 9V6a3 3 0 0 1 6 0v3M11 5.5v0M13 5.5v0"/>',
+  bottle: '<path d="M10 3h4v5l2 3v10H8V11l2-3zM8 14h8"/>',
+  dry: '<path d="M7 4h10l-1.5 3C18 10 19 13 19 16c0 3-2 5-4 5H9c-2 0-4-2-4-5 0-3 1-6 3.5-9zM8.5 7h7"/>',
+  pasta: '<path d="M3 12h18a9 9 0 0 1-18 0zM7 12c0-5 2-5 2-8M12 12c0-5 2-5 2-8M17 12c0-4 1-5 1-7"/>',
+  frozen: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>',
+  icecream: '<path d="M7 11a5 5 0 1 1 10 0zM7 11l5 10 5-10"/>',
+  coffee: '<path d="M4 9h13v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM17 11h2a2 2 0 0 1 0 5h-2M8 3v3M12 3v3"/>',
+  cookie: '<path d="M12 3a9 9 0 1 0 9 9 4 4 0 0 1-5-4 4 4 0 0 1-4-5z"/><path d="M8.5 9v0M8 14v0M13 12v0M13 17v0"/>',
+  candy: '<circle cx="12" cy="12" r="4"/><path d="M9 9 5 5 3 9l4.5 1.5M15 15l4 4 2-4-4.5-1.5"/>',
+  cereal: '<path d="M3 11h18a9 9 0 0 1-18 0zM8 8v0M12 7v0M16 8v0M10 5v0M14 4.5v0"/>',
+  can: '<ellipse cx="12" cy="5.5" rx="6" ry="2.5"/><path d="M6 5.5v13c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-13M6 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/>',
+  wine: '<path d="M7 3h10c1 6-1 10-5 10S6 9 7 3zM12 13v8M8 21h8M7 8h10"/>',
+  beer: '<path d="M6 8h10v13H6zM16 11h2.5a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5H16M6 8a3 3 0 0 1 2-4.5 4 4 0 0 1 6.5 0A3 3 0 0 1 16 8M9.5 12v5M12.5 12v5"/>',
+  drink: '<path d="M6 8h12l-1.5 13h-9zM5 8h14M12 8l1-5h3"/>',
+  leaf: '<path d="M5 19C4 9 10 4 20 4c0 10-5 16-15 15zM5 19c2-5 5-8 9-10"/>',
+  shirt: '<path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-1 3-7 3-8 0z"/>',
+  kitchen: '<path d="M7 3v7M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 10v11M17 21V3c-3 1-4 5-4 10h4"/>',
+  toy: '<path d="M4 9h5c-2-3 0-5 2-5s4 2 2 5h6v5c-3-2-5 0-5 2s2 4 5 2v3H4z"/>',
+  candle: '<path d="M8 11h8v10H8zM12 11V9M12 9c-2-1.5-1.5-3.5 0-6 1.5 2.5 2 4.5 0 6z"/>',
+  pet: '<path d="M12 12c3 0 5 3 5 5.5S14 20 12 20s-5 0-5-2.5S9 12 12 12z"/><circle cx="5" cy="11" r="1.5"/><circle cx="9" cy="6.5" r="1.5"/><circle cx="15" cy="6.5" r="1.5"/><circle cx="19" cy="11" r="1.5"/>',
+  pen: '<path d="m4 20 1-5L16 4l4 4L9 19zM13.5 6.5l4 4"/>',
+  home: '<path d="m3 11 9-8 9 8M6 9v12h12V9M10 21v-6h4v6"/>',
+  plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+  bag: '<path d="M5 8h14l1 13H4zM8.5 8V7a3.5 3.5 0 0 1 7 0v1"/>',
+};
+// the kind by a word in the name; "~" at a word's end = any ending (חולצ~: חולצה, חולצות)
+const kindWords = (rows) => rows.map(([k, w]) => [k, new RegExp(`(?:^|\\s)[והבלמש]?(?:${w.split("|").map((x) => x.endsWith("~") ? x.slice(0, -1) : x + "(?=\\s|$)").join("|")})`)]);
+// these win over the category: "פיגמה וופל" is clothes, "סוללות תריסר" aren't paper
+const KIND_FIRST = kindWords([
+  ["shirt", "פיגמ~|פיגמת|חולצ~|מכנס~|גרבי~|גרב|בוקסר~|תחתוני|תחתונים|תחתון|חזיי~|קרדיג~|קרידג~|סווצ~|סווטש~|קפוצון~|פוטר|מכופתרת|חליפת|חליפה|שמלת|שמלה|אוברול|טייץ|כובע|נעלי|כפכפי~|סנדל~"],
+  ["plug", "סוללות|סוללה|מטען|כבל|טלוויזיה|טלווזיה|נורת|נורה|אוזניות|קומקום|בלנדר|מיקסר|טוסטר"],
+  ["pill", "טבליות לעיסה|כמוסות|קפליות|ויטמינים|מולטי ויטמין|דובוני|מגנזיום|אקמול|נורופן|אדוויל"],
+  ["spray", "טואלט דאק|איירוויק|אירוויק|אריאל|קרצוף|בישום|אסטוניש"],
+  ["kitchen", "ספל|ספלי|קלחת|מיכלי אחסון|זיפלוק|כוסות|צלחות"],
+  ["bread", "פיתות|פיתה|באגט|טורטיות|טורטיה|גריסיני|לחם|חלה|לחמניות"],
+]);
+const KIND_WORDS = kindWords([
+  ["pet", "חתול|חתולים|כלב|כלבים|פיין קט|לה קט|בונזו|פנסי פיסט"],
+  ["candle", "נר|נרות|נרונים|חנוכיה"],
+  ["pen", "מחברת|מחברות|עט|עטים|עיפרון|עפרונות|טוש|טושים|מדבק~|חותמות|מחק|ספר"],
+  ["toy", "צעצוע~|בובה|בובת|פאזל|משחק|קלפים|לגו|מכונית|כדור|בלונים|שקית הפתעה"],
+  ["kitchen", "צלחת|כוס|סכו״ם|סכום|מזלג~|כפות|כפיות|סכין|מגש|קערה|קערת|קערות|סיר|מחבת|תבנית|תבניות|קרש חיתוך|ניילון|רדיד|מפה|מפת|קופסת|קופסה|קופסאות"],
+  ["home", "מצעים|מגבת|מגבות|שמיכ~|כירבולית|כרית|כריות נוי|וילון|שטיח|מתלה|קולב~|באנר|זר|אגרטל|עציץ|שולחן|כיסא|פחם"],
+  ["pizza", "פיצה"], ["icecream", "גלידה|גלידת|ארטיק|ארטיקים|קרטיב~|מגנום|להקפאה|קרמבו"],
+  ["pasta", "פסטה|ספגטי|פתיתים|אטריות|נודלס|פנה|פוסילי|קוסקוס|רביולי|ניוקי|קרפלך|קובה|דאמפלינג|גיוזה"],
+  ["egg", "ביצים|ביצי"],
+  ["chicken", "עוף|הודו|פרגית|פרגיות|כנפיים|שניצל|שניצלונים|נאגטס"], ["fish", "דג|דגים|דגי|סלמון|טונה|אמנון|דניס|הרינג|בורי|לברק|גפילטע|סרדינים"],
+  ["meat", "שווארמה|בקר|קבב|נקניק~|סטייק|פסטרמה"], ["cereal", "קווקר"], ["dry", "שקדים|שקדי~|אגוז~|פיסטוק~"], ["can", "זית|זיתים"],
+  ["pill", "טבליות|ויטמין|סירופ לשיעול|פלסטר~"],
+  ["candy", "סוכריות|סוכריה|סוכריית|ממתק~|טופי|מסטיק~|גומי|מרשמלו"],
+  ["beer", "בירה"], ["bottle", "שמן|חומץ|קטשופ|מיונז|רוטב|סילאן|טחינה|סלסה"], ["wine", "שיכר|סורי|גנראשה"],
+]);
+const KIND_BY_CAT = { produce: "leaf", meat: "meat", bread: "bread", frozen: "frozen", coffee: "coffee", snacks: "cookie", cereal: "cereal",
+  canned: "can", spices: "spices", dry: "dry", alcohol: "wine", drinks: "drink", paper: "paper", care: "care", cleaning: "spray", baby: "baby" };
+const KIND_TINT = { cheese: "y", milk: "b", yogurt: "b", egg: "y", meat: "r", chicken: "o", fish: "b", bread: "o", pizza: "o", spray: "t", paper: "t", baby: "p", care: "p",
+  pill: "p", spices: "o", bottle: "y", dry: "y", pasta: "y", frozen: "b", icecream: "p", coffee: "o", cookie: "o", candy: "p", cereal: "y", can: "r", wine: "r", beer: "y", drink: "t", leaf: "g" };
+const kindSeen = new Map();  // lists are redrawn often: work a name out once
+function kindOf(name, weighted) {
+  const key = (weighted ? "w" : "") + name;
+  let k = kindSeen.get(key);
+  if (k) return k;
+  const n = " " + String(name || "").replace(/["'`״׳]/g, "").replace(/[-–,()*\/]/g, " ");
+  const cat = name && CATS.length ? categorize(name, weighted) : weighted ? "produce" : "other";
+  const first = (KIND_FIRST.find(([, re]) => re.test(n)) || [])[0];
+  k = first || (cat === "produce" ? "leaf" : (KIND_WORDS.find(([, re]) => re.test(n)) || [])[0]);
+  if (!first && ["care", "cleaning", "baby", "paper"].includes(cat) && !["pet", "pill", "kitchen"].includes(k)) k = KIND_BY_CAT[cat];
+  if (!first && ["snacks", "alcohol"].includes(cat) && !["icecream", "candy", "beer"].includes(k)) k = KIND_BY_CAT[cat];
+  if (!k && cat === "dairy") k = /גבינ|גאודה|צהובה|מוצרלה|קוטג|פטה|בולגרית|עמק|נעם|נועם|קשקבל|פרמז/.test(n) ? "cheese" : /יוגורט|מעדן|שמנת|אקטיביה|דנונה|יופלה|גמדים|מילקי/.test(n) ? "yogurt" : "milk";
+  k = k || KIND_BY_CAT[cat] || "bag";
+  if (CATS.length) kindSeen.set(key, k);
+  return k;
+}
+const imgNone = new Set(), imgHave = new Set();  // this visit: don't ask again for a picture that isn't there, don't fade twice
+window.imgOk = (el) => { imgHave.add(el.dataset.code); el.classList.add("in"); };
+window.imgNo = (el) => { imgNone.add(el.dataset.code); el.remove(); };
 function thumb(code, weighted, cls = "", name = "") {
-  const produce = weighted || (name && CATS && categorize(name, false) === "produce");
-  const icon = PROFILE ? "🛒" : (produce && produceEmoji(name)) || (weighted ? "🧺" : "🛒");
-  const img = code && code.length >= 8
-    ? `<img src="/api/image/${code}" data-code="${code}" loading="lazy" alt="" title="לחצי להגדלה" onerror="this.remove()">` : "";
-  return `<div class="thumb ${cls}">${icon}${img}</div>`;
+  const kind = kindOf(name || "", !!weighted), emoji = kind === "leaf" && !PROFILE ? produceEmoji(name) : "";
+  const icon = emoji || `<svg class="kind" viewBox="0 0 24 24" aria-hidden="true">${KIND_ICONS[kind]}</svg>`;
+  const img = code && code.length >= 8 && !imgNone.has(code)
+    ? `<img src="/api/image/${code}" data-code="${code}" class="${imgHave.has(code) ? "in" : ""}" loading="lazy" decoding="async" alt="" title="לחצי להגדלה" onload="imgOk(this)" onerror="imgNo(this)">` : "";
+  return `<div class="thumb ${cls} ${emoji ? "" : "k-" + (KIND_TINT[kind] || "n")}">${icon}${img}</div>`;
 }
 const metaTags = (_brand, size) => size ? `<span class="tag size">${esc(size)}</span>` : "";
 
@@ -685,13 +781,13 @@ function tipsHtml(it) {
   return `<details class="tips"><summary>💡 ${parts.length === 1 ? "הצעה לחיסכון" : parts.length + " הצעות לחיסכון"}</summary>${parts.join("")}</details>`;
 }
 const cheaperList = (it) => `<div class="tip-h">💸 תחליפים זולים יותר (מחיר ל${esc(it.cheaper[0].per)})</div>` +
-  it.cheaper.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm")}
+  it.cheaper.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm", c.name)}
     <div class="grow"><div>${c.other_size ? `<span class="tag size">📦 אותו מוצר, אריזה אחרת</span> ` : ""}${esc(c.name)}</div><div class="muted" style="font-size:12px">${money(c.price)} · ${money(c.unit_price)} ל${esc(c.per)} במקום ${money(c.orig_unit_price)} (−${c.saving_pct}%) · ${esc(c.chains.slice(0, 3).join(", "))}</div></div>
     <button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">➕ כתחליף</button></div>`).join("");
 
 // cheaper product of the same kind (price per 100 g / 100 ml / unit), can be added as a substitute
 const cheaperHtml = (it) => !it.cheaper?.length ? "" : `<details class="cheaper"><summary>💸 ${it.cheaper.length === 1 ? "תחליף זול יותר" : it.cheaper.length + " תחליפים זולים יותר"} – עד ${it.cheaper[0].saving_pct}% פחות ל${esc(it.cheaper[0].per)}</summary>
-  ${it.cheaper.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm")}
+  ${it.cheaper.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm", c.name)}
     <div class="grow"><div>${esc(c.name)}</div><div class="muted" style="font-size:12px">${money(c.price)} · ${money(c.unit_price)} ל${esc(c.per)} במקום ${money(c.orig_unit_price)} · ${esc(c.chains.slice(0, 3).join(", "))}</div></div>
     <button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">➕ כתחליף</button></div>`).join("")}</details>`;
 document.addEventListener("click", (e) => {
@@ -751,6 +847,7 @@ document.addEventListener("click", async (e) => {
     if (!confirm("להסתיר את התמונה הזו? (למשל תמונה לא קשורה למוצר)")) return;
     await api("/api/image/bad", { code: bad.dataset.zoomBad }).catch(() => {});
     document.querySelectorAll(`img[data-code="${bad.dataset.zoomBad}"]`).forEach((x) => x.remove());
+    imgNone.add(bad.dataset.zoomBad);
     box.hidden = true; toast("התמונה הוסתרה"); return;
   }
   if (e.target === box || e.target.closest("[data-zoom-close]")) box.hidden = true;
@@ -2103,7 +2200,7 @@ async function openAlts(el, it, q) {
     el._alts = [...extra.map((p) => ({ ...p, min: null })), ...res];
     box.querySelector("[data-altlist]").innerHTML = el._alts.length ? el._alts.map((r, i) => `
       <label class="alt-row"><input type="checkbox" data-alti="${i}" ${chosen.has(r.item_code) ? "checked" : ""}>
-        ${thumb(r.item_code, false, "sm")}
+        ${thumb(r.item_code, false, "sm", r.name)}
         <div class="grow"><div style="font-size:14px">${esc(r.name)}</div><div class="m muted" style="font-size:12px">${metaTags("", r.size)}${r.chains ? (r.chains.length === 1 ? `<b class="only-t">רק ב${esc(r.chains[0])}</b>` : r.chains.length + " רשתות") : ""}</div></div>
         <div class="num" style="font-size:13px">${r.min != null ? range(r.min, r.max) : ""}</div></label>`).join("")
       : `<div class="muted" style="padding:6px">לא נמצא. נסי מילים אחרות.</div>`;
@@ -2278,7 +2375,7 @@ function missingHtml(plan) {
           ${withQty(thumb(it.item_code, !it.item_code || it.item_code.length < 8, "sm", it.raw), it.qty)}
           <div class="what"><div class="a">${esc(it.raw)}</div>
             ${it.chain ? `<div class="b">${it.chains_n === 1 ? `<span class="tag only">נמכר רק ב${esc(it.chain)}</span>` : `הכי זול באזור: ב${esc(it.chain)}`}</div>` : ""}
-            ${it.subs?.length ? `<div class="oos-subs"><div class="tip-h">🔁 אפשר במקום:</div>${it.subs.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm")}
+            ${it.subs?.length ? `<div class="oos-subs"><div class="tip-h">🔁 אפשר במקום:</div>${it.subs.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm", c.name)}
               <div class="grow"><div>${esc(c.name)}</div><div class="muted" style="font-size:12px">${money(c.price)} · ${money(c.unit_price)} ל${esc(c.per)} · ${c.in_plan === false ? `<span class="star">⭐ </span>` : ""}${esc(c.chains.join(", "))}</div></div>
               ${it.pin ? `<button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">🔁 להחליף</button>` : ""}</div>`).join("")}</div>` : ""}</div>
           <div class="num">${it.price != null ? money(it.price) : ""}</div>

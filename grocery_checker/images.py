@@ -1,33 +1,22 @@
 """Product thumbnails by barcode, cached on disk.
 
-Sources: Rami Levy's public product image CDN (clean studio packshots) first, then the picture on
-Shufersal's public product page, then Open Food Facts, but only for products whose photos a moderator
-marked as validated (user-uploaded OFF photos are often hands/kitchens). Misses are cached too (with
-the sources version, so a new source retries them once), and the user can mark a picture as wrong.
+Sources: clean studio packshots from the chains' public sites only (Rami Levy, Super-Pharm, Victory,
+then Shufersal's product page). No picture sites filled by the public: those show hands and kitchens.
+Misses are cached too (with the sources version, so a new source retries them once), and the user can
+mark a picture as wrong.
 """
 from __future__ import annotations
 
-import json
 import re
 import threading
+import urllib.parse
 from pathlib import Path
 
 from grocery_checker.net import fetch
 
 _lock = threading.Lock()
 _shufersal_slots = threading.Semaphore(2)  # the page loads many pictures at once: be gentle with the site
-SOURCES = "v3"  # bump when a source is added: cached misses are tried again once
-
-
-def _off(code: str) -> bytes | None:
-    data = json.loads(fetch(
-        f"https://world.openfoodfacts.org/api/v2/product/{code}?fields=image_front_small_url,states_tags",
-        timeout=10, retries=0))
-    product = data.get("product") or {}
-    if "en:photos-validated" not in product.get("states_tags", []):
-        return None
-    url = product.get("image_front_small_url")
-    return fetch(url, timeout=10, retries=0) if url else None
+SOURCES = "v4"  # bump when a source is added: cached misses are tried again once
 
 
 def _rami_levy(code: str) -> bytes | None:
@@ -38,6 +27,24 @@ def _super_pharm(code: str) -> bytes | None:
     """Super-Pharm's public product pictures, by barcode (cosmetics, pharmacy, baby, also food)."""
     return fetch(f"https://superpharmstorage.blob.core.windows.net/hybris/products/desktop/small/{code}.jpg",
                  timeout=10, retries=0)
+
+
+def _victory(code: str, width: int = 256) -> bytes | None:
+    """Victory Online's product pictures (mostly the manufacturers' official GS1 packshots), by barcode.
+    The originals are up to 2 MB; the site itself serves them resized (about 20 KB at this width)."""
+    for path in (f"gs1/{code}/360/{code}_1.jpg", f"media/product-images/{code}/{code}.jpg"):
+        url = urllib.parse.quote(f"https://dlv1nnscfbvda.cloudfront.net/{path}", safe="")
+        try:
+            data = fetch(f"https://www.victoryonline.co.il/_next/image?url={url}&w={width}&q=100", timeout=10, retries=0)
+        except Exception:  # not there
+            continue
+        if _is_image(data):
+            return data
+    return None
+
+
+def _is_image(data: bytes | None) -> bool:
+    return bool(data) and (data[:3] == b"\xff\xd8\xff" or data[:4] in (b"\x89PNG", b"RIFF"))
 
 
 def _shufersal(code: str) -> bytes | None:
@@ -63,12 +70,12 @@ def get(cache_dir: Path, code: str) -> bytes | None:
         if miss.read_text() in ("bad", SOURCES):
             return None
         miss.unlink(missing_ok=True)
-    for source in (_rami_levy, _super_pharm, _shufersal, _off):
+    for source in (_rami_levy, _super_pharm, _victory, _shufersal):
         try:
             data = source(code)
         except Exception:
             data = None
-        if data and data[:3] in (b"\xff\xd8\xff", b"\x89PN") or (data and data[:4] == b"RIFF"):
+        if _is_image(data):
             with _lock:
                 img.write_bytes(data)
             return data
@@ -98,6 +105,7 @@ def get_large(cache_dir: Path, code: str) -> bytes | None:
                          timeout=10, retries=0)
         except Exception:
             data = None
+    data = data or _victory(code, 640)
     if data and data[:3] == b"\xff\xd8\xff":
         with _lock:
             big.write_bytes(data)

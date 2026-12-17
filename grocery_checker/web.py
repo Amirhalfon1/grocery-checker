@@ -344,9 +344,9 @@ class Handler(BaseHTTPRequestHandler):
             data = (images.get_large if path.startswith("/api/image/large/") else images.get)(service.DATA / "images", code)
             if data:
                 self.send_response(200)
-                self.send_header("Content-Type", "image/png" if data[:3] == b"\x89PN" else "image/jpeg")
+                self.send_header("Content-Type", "image/png" if data[:3] == b"\x89PN" else "image/webp" if data[:4] == b"RIFF" else "image/jpeg")
                 self.send_header("Content-Length", str(len(data)))
-                self.send_header("Cache-Control", "public, max-age=604800")
+                self.send_header("Cache-Control", "public, max-age=2592000")
                 self.end_headers()
                 self.wfile.write(data)
             else:
