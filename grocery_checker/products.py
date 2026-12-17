@@ -78,6 +78,8 @@ def base_size(quantity: float | None, unit: str) -> tuple[float, str] | None:
         return None
     if u in ("גרם", 'מ"ל') and quantity < 5 and quantity != int(quantity):  # kg/l written in a g/ml field
         quantity *= 1000
+    if u in ('ק"ג', "ליטר") and quantity >= 50:  # the opposite: "500 ליטר" of shampoo is 500 ml
+        quantity /= 1000
     return {"גרם": (quantity, "g"), 'ק"ג': (quantity * 1000, "g"), 'מ"ל': (quantity, "ml"),
             "ליטר": (quantity * 1000, "ml"), "יח'": (quantity, "u")}.get(u)
 
@@ -197,7 +199,12 @@ def info(db: DB, codes: list[str]) -> dict[str, dict]:
     rows = db.conn.execute(f"SELECT * FROM products WHERE item_code IN ({q})", codes).fetchall()
     return {r["item_code"]: {"item_code": r["item_code"], "name": display_name(r["name"]), "brand": r["brand"],
                              "size": r["size"], "weighted": bool(r["is_weighted"]),
-                             "base_qty": r["base_qty"], "base_kind": r["base_kind"]} for r in rows}
+                             "base_qty": _sane(r["base_qty"], r["base_kind"]), "base_kind": r["base_kind"]} for r in rows}
+
+
+def _sane(qty: float | None, kind: str | None) -> float | None:
+    """Catalogs built before base_size() learned that "500 ליטר" means 500 ml."""
+    return qty / 1000 if qty and kind in ("g", "ml") and qty >= 50_000 else qty
 
 
 def unit_price(price: float | None, base_qty: float | None, base_kind: str | None) -> dict | None:

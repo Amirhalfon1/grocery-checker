@@ -191,6 +191,8 @@
   .srch-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); }
   .srch-row:first-child { border-top: 0; }
   .srch-row .t { font-size: 14px; } .srch-row .m { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .srch-now { margin-top: 2px; font-size: 12px; color: var(--muted); } .srch-now b { font-size: 18px; color: var(--ink); }
+  .srch-best { display: inline-block; margin-inline-start: 6px; background: #e1f5ee; color: #085041; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; }
   .srch-deal { display: inline-block; margin-top: 4px; background: #faeeda; color: #633806; border-radius: 999px; padding: 1px 8px; font-size: 11px; }
   .srch-add { flex: none; width: 36px; height: 36px; min-height: 0; border-radius: 50%; border: 1px solid #085041; background: var(--card); color: #085041;
               font-size: 20px; padding: 0; line-height: 1; }
@@ -1539,15 +1541,27 @@ window.addEventListener("popstate", () => closeSearch(true));
 function renderSearch(loading) {
   const el = $("#srch"), inList = new Set(state.items.filter((i) => i.active !== false && i.pin).map((i) => i.pin));
   // one chain picked: only what it sells, at its own (cheapest branch) price
-  const ch = srch.chain, price = (r) => ch ? r.by_chain?.[ch] : r.min;
+  const ch = srch.chain, regular = (r) => ch ? r.by_chain?.[ch] : r.min;
+  // what it costs right now: a deal counts when it beats the regular price everywhere
+  const dealOf = (r) => { const d = ch ? r.deals?.[ch] : r.deal; return d && d.unit < regular(r) - 0.005 ? d : null; };
+  const price = (r) => dealOf(r)?.unit ?? regular(r);
   const unitOf = (r) => r.unit && price(r) != null ? { ...r.unit, value: r.unit.value * price(r) / r.min } : null;
   const inChain = srch.rows.filter((r) => !ch || r.by_chain?.[ch] != null);
   const cats = {}; inChain.forEach((r) => cats[r.cat] = (cats[r.cat] || 0) + 1);
   const chains = {}; srch.rows.forEach((r) => Object.keys(r.by_chain || {}).forEach((c) => chains[c] = (chains[c] || 0) + 1));
-  const dealOf = (r) => ch ? r.deals?.[ch] : r.deal;
   let rows = inChain.filter((r) => (!srch.cat || r.cat === srch.cat) && (!srch.deal || dealOf(r)));
-  const key = { unit: (r) => unitOf(r)?.value ?? 1e9, price: (r) => price(r), rel: () => 0 }[srch.sort];
+  // ₪ per 100 g and ₪ per unit aren't comparable: the measure most results use comes first
+  const pers = {}; rows.forEach((r) => { const u = unitOf(r); if (u) pers[u.per] = (pers[u.per] || 0) + 1; });
+  const per = Object.keys(pers).sort((a, b) => pers[b] - pers[a])[0];
+  const key = { unit: (r) => { const u = unitOf(r); return !u ? 1e9 : u.value + (u.per === per ? 0 : 1e6); }, price: (r) => price(r), rel: () => 0 }[srch.sort];
   rows = [...rows].sort((a, b) => key(a) - key(b));
+  const lowest = srch.sort === "unit" && rows.length > 1 && per ? unitOf(rows[0])?.value : null;
+  const where = (r) => {  // who sells it at this price
+    if (ch) return `ב${esc(ch)}`;
+    if (r.chains.length === 1) return `רק ב${esc(r.chains[0])}`;
+    const at = Object.keys(r.by_chain || {}).filter((c) => r.by_chain[c] <= r.min + 0.005);
+    return at.length === r.chains.length ? `ב-${at.length} רשתות` : `ב${esc(at[0])}${at.length > 1 ? ` ועוד ${at.length - 1}` : ""} · באחרות עד ${money(r.max)}`;
+  };
   const chip = (k, label, n) => `<button class="chip ${srch.cat === k ? "on" : ""}" data-scat="${k}">${label}${n != null ? ` <span>${n}</span>` : ""}</button>`;
   el.innerHTML = `<div class="srch-top"><button class="srch-back" data-sx aria-label="חזרה">${NI('<path d="M9 6l6 6-6 6"/>')}</button>
       <div class="grow"><b>${esc(srch.q)}</b> <span class="muted">${loading ? "מחפשת…" : `· ${rows.length} מוצרים`}</span></div></div>
@@ -1557,11 +1571,14 @@ function renderSearch(loading) {
       <label>מיון: <select id="srchSort"><option value="unit">הכי זול ל-100 גרם</option><option value="price">מחיר</option><option value="rel">רלוונטיות</option></select></label>
       <label><input type="checkbox" id="srchDeal" ${srch.deal ? "checked" : ""}> רק במבצע</label></div>
     <div class="srch-list">${rows.map((r) => {
-      const i = srch.rows.indexOf(r), have = r.item_code && inList.has(r.item_code);
+      const i = srch.rows.indexOf(r), have = r.item_code && inList.has(r.item_code), d = dealOf(r), u = unitOf(r);
+      const best = lowest != null && u?.per === per && u.value <= lowest + 0.004;
       return `<div class="srch-row">${thumb(r.item_code, r.weighted, "sm", r.name)}
         <div class="grow" style="min-width:0"><div class="t">${esc(r.name)}</div>
-          <div class="m">${ch ? money(price(r)) : range(r.min, r.max)}${unitOf(r) ? ` · ${money(unitOf(r).value)} ל${r.unit.per === "יח׳" ? "" : "-"}${esc(r.unit.per)}` : ""} · ${ch ? `ב${esc(ch)}` : r.chains.length === 1 ? `רק ב${esc(r.chains[0])}` : r.chains.length + " רשתות"}</div>
-          ${dealOf(r) ? `<span class="srch-deal">${esc(dealOf(r).price)} · ${esc(dealOf(r).chain)}</span>` : ""}</div>
+          <div class="srch-now"><b>${money(price(r))}</b>${d?.qty > 1 ? ` <span>כל אחד</span>` : r.weighted ? ` <span>לק״ג</span>` : ""}${u ? ` <span>· ${money(u.value)} ל${u.per === "יח׳" ? "" : "-"}${esc(u.per)}</span>` : ""}${best ? `<span class="srch-best">הכי זול ברשימה</span>` : ""}</div>
+          ${d ? `<span class="srch-deal">${d.qty > 1 ? esc(d.price) : "במבצע"}${d.club ? " · מועדון" : ""} · ${esc(d.chain)}${d.until ? ` · עד ${esc(d.until.slice(0, 5))}` : ""}</span>
+            <div class="m">מחיר רגיל: ${ch || r.min === r.max ? "" : "מ-"}${money(regular(r))}</div>`
+            : `<div class="m">${where(r)}</div>`}</div>
         <button class="srch-add ${have ? "on" : ""}" data-sadd="${i}" aria-label="הוספה לרשימה">${have ? "✓" : "+"}</button></div>`;
     }).join("") || `<div class="muted" style="padding:20px;text-align:center">אין תוצאות בסינון הזה</div>`}</div>`}`;
   if (!loading) $("#srchSort").value = srch.sort;

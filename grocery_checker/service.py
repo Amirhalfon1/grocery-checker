@@ -160,7 +160,8 @@ def _area_prices(db: DB, codes: list[str], stores: set) -> dict[str, dict]:
         return {}
     out: dict[str, dict] = {}
     for r in _area_rows(db, codes, stores):
-        d = out.setdefault(r["item_code"], {"min": r["price"], "max": r["price"], "stores": 0, "chains": set(), "by_chain": {}})
+        d = out.setdefault(r["item_code"], {"min": r["price"], "max": r["price"], "stores": 0, "chains": set(), "by_chain": {}, "by_store": {}})
+        d["by_store"][(r["chain"], r["store_id"])] = r["price"]
         d["min"], d["max"] = min(d["min"], r["price"]), max(d["max"], r["price"])
         d["stores"] += 1
         name = CHAINS[r["chain"]].NAME
@@ -228,6 +229,7 @@ def suggest(query: str, city_names: list[str], chains: list[str] | None, limit: 
         rows = rows[:max(80, limit * 2)] if ONLY_STORES.get() is None else rows[:3000]
     prices = _area_prices(db, [r["item_code"] for r in rows], set(info))
     out: list[dict] = []
+    shelves: dict[str, dict] = {}  # code -> branch -> regular price
     produce: dict[str, dict] = {}  # sold-by-weight items use chain-internal codes: merge them by name
     for r in rows:
         p = prices.get(r["item_code"])
@@ -237,6 +239,7 @@ def suggest(query: str, city_names: list[str], chains: list[str] | None, limit: 
         entry = {"item_code": r["item_code"], "name": products.display_name(name), "brand": r["brand"], "size": r["size"],
                  "weighted": bool(r["is_weighted"]), "min": p["min"], "max": p["max"],
                  "stores": p["stores"], "chains": set(p["chains"]), "by_chain": dict(p["by_chain"])}
+        shelves[r["item_code"]] = p["by_store"]
         if entry["weighted"]:
             key = normalize(name)
             if key in produce:
@@ -254,39 +257,45 @@ def suggest(query: str, city_names: list[str], chains: list[str] | None, limit: 
             break
     deals = promos.load(db, [e["item_code"] for e in out if e["item_code"]], set(info))
     sizes = products.info(db, [e["item_code"] for e in out if e["item_code"]])
+    by_code: dict[str, dict] = {}
+    for key, ds in deals.items():
+        b = sizes.get(key[2]) or {}
+        by_code.setdefault(key[2], {})[key] = [d for d in ds if promos.fits_size(d.description, b.get("base_qty"), b.get("base_kind"))]
     for e in out:
         e["chains"] = sorted(e["chains"])
-        e["deal"] = _best_area_deal(deals, e["item_code"], e["max"])
-        e["deals"] = _chain_deals(deals, e["item_code"], e["max"])  # each chain's own best deal (the search page filters by chain)
+        mine, shelf = by_code.get(e["item_code"], {}), shelves.get(e["item_code"], {})
+        # each chain's own best deal (the search page filters by chain), and the best of them all
+        e["deals"] = _chain_deals(mine, e["item_code"], shelf)
+        e["deal"] = min(e["deals"].values(), key=lambda d: d["unit"], default=None)
         b = sizes.get(e["item_code"]) or {}
         e["unit"] = products.unit_price(e["min"], b.get("base_qty"), b.get("base_kind"))  # the full results page sorts by it
     return out
 
 
-def _chain_deals(deals: dict, code: str, shelf: float) -> dict[str, dict]:
-    by = {}
-    for (chain, sid, c) in deals:
-        if c == code and chain not in by:
-            d = _best_area_deal({k: v for k, v in deals.items() if k[0] == chain and k[2] == code}, code, shelf)
-            if d:
-                by[chain] = d
-    return {d["chain"]: d for d in by.values()}
+def _chain_deals(deals: dict, code: str, shelf: dict) -> dict[str, dict]:
+    by: dict[str, dict] = {}
+    for key, ds in deals.items():
+        by.setdefault(key[0], {})[key] = ds
+    found = (_best_area_deal(own, code, shelf) for own in by.values())
+    return {d["chain"]: d for d in found if d}
 
 
-def _best_area_deal(deals: dict, code: str, shelf: float) -> dict | None:
-    """The deal with the lowest unit price for this product anywhere in the area."""
+def _best_area_deal(deals: dict, code: str, shelf: dict) -> dict | None:
+    """The deal with the lowest unit price for this product anywhere in the area.
+    shelf: the regular price in each branch – "1+1" is worth half the price of the branch that has it."""
     best = None
     for (chain, sid, c), ds in deals.items():
-        if c != code:
+        price = shelf.get((chain, sid))
+        if c != code or price is None:
             continue
         for d in ds:
             # deals with a condition ("מעל 100" = only in a basket over ₪100) are not a price you can count on
-            if d.weighted or d.second_unit or d.min_purchase or not d.plausible(shelf):
+            if d.weighted or d.second_unit or d.min_purchase or not d.plausible(price):
                 continue
-            u = d.unit_price(shelf)
+            u = d.unit_price(price)
             if best is None or u < best[0]:
                 best = (u, d, CHAINS[chain].NAME)
-    return {**_deal_dict(best[1]), "chain": best[2], "unit": round(best[0], 2)} if best else None
+    return {**_deal_dict(best[1]), "chain": best[2], "unit": round(best[0], 2), "qty": best[1].min_qty} if best else None
 
 
 def watch(codes: list[str], city_names: list[str], chains: list[str] | None) -> dict[str, dict]:
@@ -306,7 +315,7 @@ def watch(codes: list[str], city_names: list[str], chains: list[str] | None) -> 
     for c in codes:
         p = prices.get(c)
         if p:
-            deal = _best_area_deal(deals, c, p["max"])
+            deal = _best_area_deal(deals, c, p["by_store"])
             # a deal that costs more per unit than the regular price somewhere else is not worth showing
             if deal and deal["unit"] >= p["min"] - 0.005:
                 deal = None
@@ -778,6 +787,8 @@ def _all_promos(chain: str, store_ids: list[int], include_club: bool, area_citie
     for r in db.conn.execute(
             f"SELECT * FROM promos WHERE chain = ? AND store_id IN ({q}) AND (starts = '' OR starts <= ?) "
             f"AND (ends = '' OR ends >= ?)", (chain, *store_ids, now, now)):
+        if promos.unsure(r["description"]):
+            continue
         if r["club"] and not include_club:
             continue
         g = groups.setdefault(r["promo_id"] or r["description"], {"row": r, "stores": set(), "codes": set()})

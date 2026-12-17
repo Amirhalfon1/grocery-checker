@@ -36,9 +36,12 @@ CREATE TABLE IF NOT EXISTS promo_fetches (chain TEXT, store_id INTEGER, fetched_
 """
 
 _SECOND_UNIT = re.compile(r"(השני|השניה|השנייה)\s*ב")
-_MIN_PURCHASE = re.compile(r"(?:מעל|בקני[יה]* מעל)\s*(\d{2,4})")  # "בקנייה מעל 100" = basket condition
+_MIN_PURCHASE = re.compile(r"(?:מעל|בקני[יה]* מעל|(?<![א-ת])מות)\s*(\d{2,4})")  # "בקנייה מעל 100" = basket condition
 _LIMIT_RE = re.compile(r"מוג(?:בל)?['.]?\s*(?:ל\s*-?\s*)?(\d+(?:\.\d+)?)")  # "מוג 3", "מוגבל ל-2"
 _SKIP_DESC = re.compile(r"קופון|קיזוז|הוכחת קניה|משלוח")
+# not a price anyone can count on: a loyalty treat ("ציפר 5 שח"), an add-on to another product
+# ("קונים … מוסיפים 29.90"), a basket condition whose amount was cut off ("2 ב20 בקניה מעל")
+_UNSURE = re.compile(r"(?<![א-ת])צ['׳]?יפר(?![א-ת])|מוסיפים|בקני[יה]* מעל\s*$")
 _GIFT = re.compile(r"מתנה")  # another product as a gift: not a price (unless it is a "1+1")
 _FREE_WORDS = re.compile(r"מתנה|חינם|הזול")
 _PLUS = re.compile(r"(?<![\d.])(\d)\s*ב?\s*\+\s*(\d)(?![\d.])")  # "1+1", "2+1"; also written backwards, "1+2"
@@ -224,6 +227,10 @@ class Deal:
         return f"{text} (עד {end})" if end else text
 
 
+def unsure(description: str) -> bool:
+    return bool(_UNSURE.search(description or ""))
+
+
 def load(db, codes: list[str], stores: set, include_club: bool = False) -> dict[tuple, list[Deal]]:
     """(chain, store_id, item_code) -> active deals."""
     db.conn.executescript(SCHEMA)
@@ -247,6 +254,8 @@ def load(db, codes: list[str], stores: set, include_club: bool = False) -> dict[
             f"AND (starts = '' OR starts <= ?) AND (ends = '' OR ends >= ?){club}",
             (*chunk, *area, now, now),
         ):
+            if _UNSURE.search(r["description"] or ""):
+                continue
             key = tuple(r)[3:]
             d = made.get(key)
             if d is None:
