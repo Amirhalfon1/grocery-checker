@@ -17,7 +17,7 @@ from grocery_checker.net import fetch
 
 _lock = threading.Lock()
 _shufersal_slots = threading.Semaphore(2)  # the page loads many pictures at once: be gentle with the site
-SOURCES = "v5"  # bump when a source is added: cached misses are tried again once
+SOURCES = "v6"  # bump when a source is added: cached misses are tried again once
 
 
 def _rami_levy(code: str) -> bytes | None:
@@ -93,7 +93,7 @@ def get(cache_dir: Path, code: str) -> bytes | None:
         if miss.read_text() in ("bad", SOURCES):
             return None
         miss.unlink(missing_ok=True)
-    for source in (_rami_levy, _super_pharm, _from_shops, _victory, _shufersal):
+    for source in (_rami_levy, _super_pharm, _victory, _from_shops, _shufersal):
         try:
             data = source(code)
         except Exception:

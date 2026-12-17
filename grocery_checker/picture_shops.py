@@ -19,8 +19,9 @@ from pathlib import Path
 
 FILE = Path(__file__).with_name("pictures.json")
 WOO = ["goodpharm.co.il", "www.banamashkaot.co.il", "www.hahishook.com", "www.kolboyehuda.co.il",
-       "www.neto.org.il", "www.alcohome.co.il"]
-SHOPIFY = ["www.petpoint.co.il"]
+       "www.neto.org.il", "www.alcohome.co.il", "rusfood.co.il",
+       "marketdavid.co.il"]
+SHOPIFY = ["www.petpoint.co.il", "www.teimim.com"]
 VICTORY = "https://www.victoryonline.co.il"
 VICTORY_CDN = "https://dlv1nnscfbvda.cloudfront.net/"
 
