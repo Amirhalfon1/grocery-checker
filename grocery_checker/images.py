@@ -1,12 +1,13 @@
 """Product thumbnails by barcode, cached on disk.
 
-Sources: clean studio packshots from the chains' public sites only (Rami Levy, Super-Pharm, Victory,
-then Shufersal's product page). No picture sites filled by the public: those show hands and kitchens.
+Sources: clean studio packshots from the chains' public sites only (Rami Levy, Super-Pharm, small
+shops with an open catalog, Victory, then Shufersal's product page). No picture sites filled by the public: those show hands and kitchens.
 Misses are cached too (with the sources version, so a new source retries them once), and the user can
 mark a picture as wrong.
 """
 from __future__ import annotations
 
+import json
 import re
 import threading
 import urllib.parse
@@ -16,7 +17,7 @@ from grocery_checker.net import fetch
 
 _lock = threading.Lock()
 _shufersal_slots = threading.Semaphore(2)  # the page loads many pictures at once: be gentle with the site
-SOURCES = "v4"  # bump when a source is added: cached misses are tried again once
+SOURCES = "v5"  # bump when a source is added: cached misses are tried again once
 
 
 def _rami_levy(code: str) -> bytes | None:
@@ -29,13 +30,35 @@ def _super_pharm(code: str) -> bytes | None:
                  timeout=10, retries=0)
 
 
+_shops: dict[str, str] | None = None
+
+
+def _from_shops(code: str, width: int = 256) -> bytes | None:
+    """Small shops with an open catalog, and Victory pictures whose address isn't the barcode:
+    the addresses were collected once by picture_shops.py, so this costs a single request."""
+    global _shops
+    if _shops is None:
+        file = Path(__file__).with_name("pictures.json")
+        _shops = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+    where = _shops.get(code)
+    if not where:
+        return None
+    if where.startswith("v:"):
+        return _victory_resized(where[2:], width)
+    return fetch(urllib.parse.quote(where, safe=":/?&=%,+"), timeout=10, retries=0) if width <= 256 else None
+
+
+def _victory_resized(path: str, width: int) -> bytes:
+    url = urllib.parse.quote(f"https://dlv1nnscfbvda.cloudfront.net/{path}", safe="")
+    return fetch(f"https://www.victoryonline.co.il/_next/image?url={url}&w={width}&q=100", timeout=10, retries=0)
+
+
 def _victory(code: str, width: int = 256) -> bytes | None:
     """Victory Online's product pictures (mostly the manufacturers' official GS1 packshots), by barcode.
     The originals are up to 2 MB; the site itself serves them resized (about 20 KB at this width)."""
     for path in (f"gs1/{code}/360/{code}_1.jpg", f"media/product-images/{code}/{code}.jpg"):
-        url = urllib.parse.quote(f"https://dlv1nnscfbvda.cloudfront.net/{path}", safe="")
         try:
-            data = fetch(f"https://www.victoryonline.co.il/_next/image?url={url}&w={width}&q=100", timeout=10, retries=0)
+            data = _victory_resized(path, width)
         except Exception:  # not there
             continue
         if _is_image(data):
@@ -70,7 +93,7 @@ def get(cache_dir: Path, code: str) -> bytes | None:
         if miss.read_text() in ("bad", SOURCES):
             return None
         miss.unlink(missing_ok=True)
-    for source in (_rami_levy, _super_pharm, _victory, _shufersal):
+    for source in (_rami_levy, _super_pharm, _from_shops, _victory, _shufersal):
         try:
             data = source(code)
         except Exception:
@@ -103,6 +126,11 @@ def get_large(cache_dir: Path, code: str) -> bytes | None:
         try:
             data = fetch(f"https://superpharmstorage.blob.core.windows.net/hybris/products/desktop/large/{code}.jpg",
                          timeout=10, retries=0)
+        except Exception:
+            data = None
+    if not data:
+        try:
+            data = _from_shops(code, 640)
         except Exception:
             data = None
     data = data or _victory(code, 640)
