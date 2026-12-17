@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 
 # refused from abroad (checked from GitHub, Dec 2026): 403 / no answer
-LOCAL_CHAINS = ("hazi_hinam", "carrefour", "victory", "super_pharm")
+LOCAL_CHAINS = ("hazi_hinam", "carrefour", "victory", "super_pharm", "mahsani_hashuk")
 _TABLES = ("stores", "prices", "price_history", "fetches", "promos", "promo_fetches")
 ROOT = Path(__file__).resolve().parent.parent
 BRANCH = "local-data"
