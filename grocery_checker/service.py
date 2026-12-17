@@ -784,10 +784,11 @@ def _all_promos(chain: str, store_ids: list[int], include_club: bool, area_citie
     now = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
     q = ",".join("?" * len(store_ids))
     groups: dict[str, dict] = {}
+    twins = {r[0] for r in db.conn.execute("SELECT short FROM code_alias WHERE chain = ?", (chain,))}
     for r in db.conn.execute(
             f"SELECT * FROM promos WHERE chain = ? AND store_id IN ({q}) AND (starts = '' OR starts <= ?) "
             f"AND (ends = '' OR ends >= ?)", (chain, *store_ids, now, now)):
-        if promos.unsure(r["description"]):
+        if promos.unsure(r["description"]) or r["item_code"] in twins:
             continue
         if r["club"] and not include_club:
             continue

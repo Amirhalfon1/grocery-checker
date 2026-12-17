@@ -138,8 +138,62 @@ def _pick_brand(manufacturers: Counter, names: list[str]) -> str:
     return ""
 
 
+def _words(name: str) -> set[str]:
+    return {w for w in re.findall(r"[א-תa-z0-9%]+", (name or "").lower()) if len(w) > 1}
+
+
+def join_short_codes(db: DB) -> int:
+    """Some chains write only the end of a barcode ("1121894" for 7290001121894), so their price was a
+    product of its own and never compared. Copy it (with its deals and history) to the full barcode.
+    Short numbers are also a chain's own codes: the names must agree and the price be in the same range."""
+    from grocery_checker import promos
+    db.conn.executescript(promos.SCHEMA)
+    shorts: dict[tuple, list] = defaultdict(list)
+    for chain, code, name, price in db.conn.execute(
+            "SELECT chain, item_code, max(name), avg(price) FROM prices "
+            "WHERE length(item_code) BETWEEN 5 AND 7 AND NOT is_weighted GROUP BY 1, 2"):
+        if code.isdigit():
+            shorts["729000" + code.zfill(7)].append((chain, code, name, price))
+    pairs = []
+    for full, found in shorts.items():
+        there = db.conn.execute("SELECT chain, name, price FROM prices WHERE item_code = ? AND NOT is_weighted", (full,)).fetchall()
+        for chain, code, name, price in found:
+            other = [r for r in there if r["chain"] != chain]
+            if not other:
+                continue
+            usual, mine = sorted(r["price"] for r in other)[len(other) // 2], _words(name)
+            same = any(len(mine & w) >= 2 and len(mine & w) >= 0.6 * min(len(mine), len(w))
+                       for w in map(_words, {r["name"] for r in other}))
+            if same and usual and 0.4 <= price / usual <= 2.5:
+                pairs.append((chain, code, full))
+    with db.conn:
+        db.conn.execute("DELETE FROM code_alias")
+        db.conn.executemany("INSERT INTO code_alias VALUES (?, ?, ?)", pairs)
+        # a branch that also has the full barcode keeps its own price; running this again adds nothing
+        db.conn.execute(
+            "INSERT OR IGNORE INTO prices SELECT p.chain, p.store_id, a.full, p.name, p.name_norm, p.manufacturer, p.price, "
+            "p.is_weighted, p.quantity, p.unit_qty FROM code_alias a JOIN prices p ON p.item_code = a.short AND p.chain = a.chain")
+        cols = "promo_id, description, reward_type, min_qty, total_price, max_qty, second_unit, starts, ends, club, is_weighted"
+        db.conn.execute(
+            f"INSERT INTO promos (chain, store_id, item_code, {cols}) SELECT p.chain, p.store_id, a.full, "
+            f"{', '.join('p.' + c.strip() for c in cols.split(','))} FROM code_alias a "
+            "JOIN promos p ON p.item_code = a.short AND p.chain = a.chain WHERE NOT EXISTS (SELECT 1 FROM promos q "
+            "WHERE q.item_code = a.full AND q.chain = p.chain AND q.store_id = p.store_id AND q.promo_id IS p.promo_id)")
+        stores = db.conn.execute("SELECT a.chain, p.store_id, a.short, a.full FROM code_alias a "
+                                 "JOIN prices p ON p.item_code = a.short AND p.chain = a.chain").fetchall()
+        db.conn.executemany(
+            "INSERT OR IGNORE INTO price_history SELECT chain, store_id, ?, day, price FROM price_history "
+            "WHERE chain = ? AND store_id = ? AND item_code = ?", [(full, c, s, short) for c, s, short, full in stores])
+    return len(pairs)
+
+
 def rebuild(db: DB) -> int:
     db.conn.executescript(SCHEMA)
+    join_short_codes(db)
+    # the short twin stays (a saved list may hold it) but searches shouldn't show the product twice
+    twins = {r[0] for r in db.conn.execute(
+        "SELECT short FROM code_alias a GROUP BY short HAVING count(*) = "
+        "(SELECT count(DISTINCT chain) FROM prices WHERE item_code = a.short)")}
     groups: dict[str, dict] = defaultdict(lambda: {
         "names": Counter(), "cut": set(), "mfr": Counter(), "size": Counter(), "weighted": 0, "stores": set()
     })
@@ -164,7 +218,7 @@ def rebuild(db: DB) -> int:
         sizes = [(s, c) for s, c in g["size"].most_common() if s[0]]
         size = format_size(sizes[0][0][0], sizes[0][0][1], weighted) if sizes else ('לפי ק"ג' if weighted else "")
         brand = _pick_brand(g["mfr"], names)
-        search_text = " ".join(sorted({normalize(n) for n in names} | {normalize(brand)}))
+        search_text = "" if code in twins else " ".join(sorted({normalize(n) for n in names} | {normalize(brand)}))
         base = base_size(*sizes[0][0]) if sizes and not weighted else None
         rows.append((code, _pick_name(g["names"], g["cut"]), brand, size, int(weighted), search_text, len(g["stores"]),
                      base[0] if base else None, base[1] if base else None))

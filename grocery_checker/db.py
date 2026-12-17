@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS price_history (
     chain TEXT, store_id INTEGER, item_code TEXT, day TEXT, price REAL,
     PRIMARY KEY (chain, store_id, item_code, day)
 ) WITHOUT ROWID;
+-- a chain that writes a shortened barcode: its prices and deals are also kept under the full one
+CREATE TABLE IF NOT EXISTS code_alias (chain TEXT, short TEXT, full TEXT, PRIMARY KEY (chain, short));
 CREATE TABLE IF NOT EXISTS fetches (
     chain TEXT, store_id INTEGER, fetched_at TEXT,
     PRIMARY KEY (chain, store_id)
