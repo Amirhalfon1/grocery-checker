@@ -53,6 +53,10 @@
   .promo .desc { font-size: 12px; color: var(--muted); padding: 6px 12px 0; }
   .promo .line { padding: 8px 12px; border-bottom: 0; border-top: 1px solid var(--line); }
   .promo .line:first-of-type { border-top: 0; }
+  .pm-line { flex-wrap: wrap; } .pm-line > .what { flex: 1 1 0; }
+  .pm-qty { flex: 1 1 100%; display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+  .pm-need { margin-inline-end: auto; font-size: 13px; color: #854f0b; } .pm-need.ok { color: var(--good); }
+  .pm-step { display: inline-flex; align-items: center; gap: 12px; } .pm-step b { min-width: 16px; text-align: center; }
   .pm-fold > summary { list-style: none; cursor: pointer; text-align: center; font-size: 12px; color: var(--muted); padding: 8px; border-top: 1px solid var(--line); }
   .pm-fold > summary::-webkit-details-marker { display: none; }
   .pm-fold[open] > summary { display: none; }
@@ -2461,8 +2465,10 @@ document.querySelectorAll(".got").forEach(c=>{c.checked=s.includes(c.dataset.i);
 const pm = { stores: [], selected: [], offset: 0, total: 0, loaded: false, seq: 0, sort: "smart", cat: "", best: false, mine: false };
 pm.items = [];
 const pmKeep = (it) => pm.items.push(it) - 1;
-const pmInList = (it) => state.items.some((x) => x.active !== false &&
-  (it.weighted ? !x.pin && x.name === it.name : x.pin === it.item_code));
+const pmByName = (it) => it.weighted || it.item_code.length < 8;  // sold by weight: chain-internal codes, kept by name
+const pmInList = (it) => state.items.find((x) => x.active !== false &&
+  (pmByName(it) ? !x.pin && x.name === it.name : x.pin === it.item_code));
+const pmAdded = new WeakSet();  // added from this page: taking it back to 0 removes it completely
 const pmSaved = () => JSON.parse(LS.get("gc-promos") || "{}");
 function pmSave() { LS.set("gc-promos", JSON.stringify({ city: $("#pmCity").value, chain: $("#pmChain").value, stores: pm.selected,
   v: 2, sort: pm.sort, cat: pm.cat, best: pm.best, mine: pm.mine })); }
@@ -2509,10 +2515,17 @@ function pmRenderFilters(cats) {
   if (!total) $("#pmCats").innerHTML = "";
   $("#pmCats .chip.on")?.scrollIntoView({ inline: "nearest", block: "nearest" });
 }
-function pmItemHtml(it) {
+// how many she has for this deal (its products can be mixed): "one more and you get the deal"
+function pmHint(it) {
+  if (!it._deal || !(it.qty > 1)) return "";
+  const n = [...it._deal.items, ...(it._deal.others || [])].reduce((a, x) => a + (pmInList(x)?.qty || 0), 0);
+  return n < it.qty ? `<span class="pm-need">עוד ${it.qty - n} ומקבלים את המבצע</span>` : `<span class="pm-need ok">✓ המבצע הושלם</span>`;
+}
+function pmItemHtml(it, idx) {
+  const i = Number.isInteger(idx) && pm.items[idx] === it ? idx : pmKeep(it);
   const pct = it.after != null && it.before ? Math.round((1 - it.after / it.before) * 100) : 0;
   const inList = pmInList(it);
-  return `<div class="line">
+  return `<div class="line pm-line" data-pmi="${i}">
     ${thumb(it.item_code, it.weighted, "md", it.name)}
     <div class="what"><div class="a">${esc(it.name)}</div>
       ${it.better ? `<div class="pm-cmp" title="${esc(it.better.store)}">זול יותר ב${esc(it.better.chain)}: ${money(it.better.unit)}${it.qty > 1 ? ` ליח׳` : ""}</div>`
@@ -2520,8 +2533,9 @@ function pmItemHtml(it) {
       ${it.pack ? `<div class="pm-cmp pack">משתלם יותר: ${esc(it.pack.size || it.pack.name)} ב-${money(it.pack.price)} = ${money(it.pack.unit.value)} ל${it.pack.unit.per === "יח׳" ? "" : "-"}${esc(it.pack.unit.per)}</div>` : ""}
       ${it.real === false ? `<div class="pm-cmp fake">לא מבצע אמיתי: ב-${esc(it.low.day)} עלה ${money(it.low.price)} בלי מבצע</div>` : ""}</div>
     <div class="num">${it.after != null ? `<span class="was">${money(it.before)}</span>${money(it.after)}${it.weighted ? `<div class="muted" style="font-size:11px">לק״ג</div>` : ""}${pct >= 1 ? `<span class="pm-pct">‎-${pct}%</span>` : ""}` : money(it.before)}${unitHtml(it.unit)}</div>
-    ${inList ? `<button class="plus on" disabled title="כבר ברשימת הקניות">✓</button>`
-      : `<button class="plus" data-pmadd="${pmKeep(it)}" title="הוספה לרשימת הקניות">+</button>`}
+    ${inList ? `<div class="pm-qty">${pmHint(it)}<span class="pm-step"><button class="plus" data-pmq="-1" aria-label="${inList.qty > 1 ? "פחות" : "הסרה מהרשימה"}">−</button>
+        <b>${+(+inList.qty).toFixed(2)}</b><button class="plus" data-pmq="1" aria-label="עוד">+</button></span></div>`
+      : `<button class="plus" data-pmadd="${i}" title="הוספה לרשימת הקניות">+</button>`}
   </div>`;
 }
 // other products in the same deal (they can be mixed to reach "3 ב-20"): hidden by a filter, or past the first 24
@@ -2530,7 +2544,7 @@ function pmOthersHtml(p) {
   if (!n) return "";
   const label = `+ עוד ${n} מוצרים שנכנסים לאותו מבצע (אפשר לשלב)`;
   if (!others.length) return `<div class="pm-others muted">${label}</div>`;
-  return `<details class="pm-others"><summary class="muted">${label}</summary>${others.map(pmItemHtml).join("")}
+  return `<details class="pm-others"><summary class="muted">${label}</summary>${others.map((it) => pmItemHtml(it)).join("")}
     ${p.more ? `<div class="muted">ועוד ${p.more}…</div>` : ""}</details>`;
 }
 async function pmLoad(more = false) {
@@ -2540,12 +2554,23 @@ async function pmLoad(more = false) {
   const req = { ...area(), chain: $("#pmChain").value, stores: pm.selected, q: $("#pmQ").value.trim(), offset: pm.offset, limit: 30,
                 club: $("#useClub").checked, sort: pm.sort, cat: pm.cat, best: pm.best, mine: pm.mine ? pmMine() : [] };
   const seq = ++pm.seq;
+  // the last answer to the very same question (today) is shown at once, then replaced if something changed
+  const key = more ? "" : JSON.stringify([new Date().toDateString(), req]), old = key && pmLast(key);
+  const before = old && JSON.stringify([old.total, old.promos]);
+  if (old) pmShow(old, false);
   const res = await api("/api/promos", req).catch((e) => { toast(e.message); return null; });
   if (!res || seq !== pm.seq) return;  // a newer request is on its way
+  if (old && before === JSON.stringify([res.total, res.promos])) return;
+  if (key) try { LS.set("gc-promos-last", JSON.stringify({ key, res })); } catch {}  // no room: just no shortcut
+  if (old) { pm.offset = 0; pm.items = []; }
+  pmShow(res, more);
+}
+function pmLast(key) { try { const s = JSON.parse(LS.get("gc-promos-last") || "null"); return s?.key === key ? s.res : null; } catch { return null; } }
+function pmShow(res, more) {
   pm.total = res.total; pm.offset += res.promos.length;
   if (pm.cat && !res.cats[pm.cat]) { pm.cat = ""; pmSave(); return pmLoad(); }  // that category has nothing now
   pmRenderFilters(res.cats);
-  res.promos.forEach((p) => [...p.items, ...(p.others || [])].forEach((it) => { it._stores = p.stores; }));
+  res.promos.forEach((p) => [...p.items, ...(p.others || [])].forEach((it) => { it._stores = p.stores; it._deal = p; }));
   const names = Object.fromEntries(pm.stores.map((s) => [s.store_id, s.name]));
   const off = (p) => Math.max(0, ...p.items.map((it) => it.after != null && it.before ? Math.round((1 - it.after / it.before) * 100) : 0));
   const html = res.promos.map((p) => `
@@ -2554,8 +2579,8 @@ async function pmLoad(more = false) {
         <span class="pm-meta">עד ${esc((p.until || "—").slice(0, 5))}</span>${p.new ? `<span class="pm-new">חדש</span>` : ""}
         ${off(p) >= 1 ? `<span class="pm-off">‎-${off(p)}%</span>` : ""}</div>
       <div class="desc">${esc(p.description)}${pm.selected.length > 1 && p.stores.length < pm.selected.length ? ` · רק ב${esc(p.stores.map((id) => names[id]).join(", "))}` : ""}</div>
-      ${p.items.slice(0, 2).map(pmItemHtml).join("")}
-      ${p.items.length > 2 ? `<details class="pm-fold"><summary>ועוד ${p.items.length - 2} מוצרים במבצע ▾</summary>${p.items.slice(2).map(pmItemHtml).join("")}</details>` : ""}
+      ${p.items.slice(0, 2).map((it) => pmItemHtml(it)).join("")}
+      ${p.items.length > 2 ? `<details class="pm-fold"><summary>ועוד ${p.items.length - 2} מוצרים במבצע ▾</summary>${p.items.slice(2).map((it) => pmItemHtml(it)).join("")}</details>` : ""}
       ${pmOthersHtml(p)}
     </div>`).join("");
   if (more) $("#pmList").insertAdjacentHTML("beforeend", html);
@@ -2582,16 +2607,32 @@ $("#pmStores").onchange = (e) => { if (e.target.id !== "pmStoreSel") return;
 let pmTimer; $("#pmQ").oninput = () => { clearTimeout(pmTimer); pmTimer = setTimeout(() => pmLoad(), 350); };
 $("#pmMore").onclick = () => pmLoad(true);
 $("#pmList").onclick = (e) => {
-  const b = e.target.closest("[data-pmadd]"); if (!b) return;
-  const it = pm.items[+b.dataset.pmadd];
-  // the mom page: a deal of the produce store goes to the fruit & vegetables screen
-  // (a deal in both stores: by category)
-  const at = !PROFILE ? "" : Object.keys(PROFILE.screens).find((k) => (it._stores || []).every((id) => PROFILE.screens[k].includes(id)))
-    || (categorize(it.name, it.weighted) === "produce" ? "veg" : "shop");
-  // produce sold by weight uses chain-internal codes: add it by name so every chain can match it
-  if (it.weighted || it.item_code.length < 8) addItem({ name: it.name, qty: 1, pin: "", at, info: { name: it.name, weighted: true, price: it.before } });
-  else addItem({ name: it.name, qty: 1, pin: it.item_code, at, info: { item_code: it.item_code, name: it.name } });
-  b.outerHTML = `<button class="plus on" disabled title="נוסף לרשימת הקניות">✓</button>`;
+  const b = e.target.closest("[data-pmadd],[data-pmq]"); if (!b) return;
+  const it = pm.items[+b.closest("[data-pmi]").dataset.pmi], item = pmInList(it);
+  if (b.dataset.pmadd != null && !item) {
+    // the mom page: a deal of the produce store goes to the fruit & vegetables screen
+    // (a deal in both stores: by category)
+    const at = !PROFILE ? "" : Object.keys(PROFILE.screens).find((k) => (it._stores || []).every((id) => PROFILE.screens[k].includes(id)))
+      || (categorize(it.name, it.weighted) === "produce" ? "veg" : "shop");
+    const had = new Set(state.items);
+    // produce sold by weight uses chain-internal codes: add it by name so every chain can match it
+    if (pmByName(it)) addItem({ name: it.name, qty: 1, pin: "", at, info: { name: it.name, weighted: true, price: it.before } });
+    else addItem({ name: it.name, qty: 1, pin: it.item_code, at, info: { item_code: it.item_code, name: it.name } });
+    const now = pmInList(it);
+    if (now && !had.has(now)) pmAdded.add(now);
+    if (now) now.qty = 1;  // back from the library: start from one, not from last time's quantity
+  } else if (item && b.dataset.pmq) {
+    const n = item.qty + +b.dataset.pmq;
+    if (n > 0) item.qty = n;
+    else if (pmAdded.has(item)) state.items.splice(state.items.indexOf(item), 1);
+    else item.active = false;  // an old product of hers: back to the library
+  }
+  renderItems(); saveListSoon();
+  // the whole deal is redrawn: "one more for the deal" counts all its products
+  document.querySelectorAll("#pmList [data-pmi]").forEach((el) => {
+    const x = pm.items[+el.dataset.pmi];
+    if (x._deal === it._deal) el.outerHTML = pmItemHtml(x, +el.dataset.pmi);
+  });
 };
 $("#promosToggle").onclick = () => { document.body.classList.toggle("promos-open"); pmInit(); };
 
@@ -2632,6 +2673,8 @@ if (window.ME) { $("#meRow").hidden = false; $("#meRow").innerHTML = `👤 ${esc
   }
   const s = await api("/api/update/status");
   if (s.running) { $("#logBox").hidden = false; pollUpdate(); }
+  // the deals page takes the longest to prepare: get the chain she last looked at ready in the background
+  if (!PROFILE && pmSaved().chain) setTimeout(pmInit, 2500);
 })();
 </script>
 </body>

@@ -3,7 +3,10 @@
 All chains we use publish the same structure: Promotion -> Groups/Group -> PromotionItems/PromotionItem
 with MinQty and DiscountedPrice. Checked against shelf prices (Dec 2026), for RewardType 1/2/3/10
 DiscountedPrice is the *total* price for MinQty units ("2 ב-15" = MinQty 2, DiscountedPrice 15).
-RewardType 0 is "buy X get a gift"/"1+1" style with no discounted price, so it is skipped.
+RewardType 0 lines are what must be bought for a gift or "1+1" deal, with the regular price.
+
+"1+1" / "2+1" (the same products, the cheapest one free) are kept as reward_type "free":
+min_qty = all the units together, total_price = how many of them are paid for (units, not shekels).
 
 Exceptions handled:
 - "השני ב-…" (second unit discounted): DiscountedPrice is the price of the second unit only.
@@ -13,6 +16,7 @@ Exceptions handled:
 """
 from __future__ import annotations
 
+import functools
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -34,7 +38,10 @@ CREATE TABLE IF NOT EXISTS promo_fetches (chain TEXT, store_id INTEGER, fetched_
 _SECOND_UNIT = re.compile(r"(השני|השניה|השנייה)\s*ב")
 _MIN_PURCHASE = re.compile(r"(?:מעל|בקני[יה]* מעל)\s*(\d{2,4})")  # "בקנייה מעל 100" = basket condition
 _LIMIT_RE = re.compile(r"מוג(?:בל)?['.]?\s*(?:ל\s*-?\s*)?(\d+(?:\.\d+)?)")  # "מוג 3", "מוגבל ל-2"
-_SKIP_DESC = re.compile(r"קופון|קיזוז|הוכחת קניה|משלוח|מתנה")
+_SKIP_DESC = re.compile(r"קופון|קיזוז|הוכחת קניה|משלוח")
+_GIFT = re.compile(r"מתנה")  # another product as a gift: not a price (unless it is a "1+1")
+_FREE_WORDS = re.compile(r"מתנה|חינם|הזול")
+_PLUS = re.compile(r"(?<![\d.])(\d)\s*ב?\s*\+\s*(\d)(?![\d.])")  # "1+1", "2+1"; also written backwards, "1+2"
 
 
 def _f(s: str | None) -> float | None:
@@ -66,6 +73,30 @@ def _child(el: ET.Element, name: str) -> str:
     return ""
 
 
+def _free_units(desc: str, rows: list[tuple]) -> tuple[int, int, set] | None:
+    """A "1+1" / "2+1" deal: (units to buy, units free, products). rows: (code, reward type, min qty, price, rate).
+    Chains list the products twice: to buy (type 0) and to get (free, or 100% off); or once, with all the units."""
+    m = _PLUS.search(desc)
+    if not m:
+        return None
+    nums = sorted(int(x) for x in m.groups())
+    if nums[0] < 1:
+        return None
+    buy = [r for r in rows if r[1] == "0"]
+    get = [r for r in rows if r[1] != "0" and (r[4] == 100 or r[3] == 0)]
+    if not get:  # some files forget the free line; trust the words "2+1 מתנה" when the quantity to buy agrees
+        if not _FREE_WORDS.search(desc):
+            return None
+        get = buy
+    if not buy:  # one list only: its quantity must be the two numbers together
+        return (nums[1], nums[0], {r[0] for r in get}) if all(r[2] == sum(nums) for r in get) else None
+    need = {r[2] for r in buy}
+    if len(need) != 1 or (n := need.pop()) not in nums:
+        return None
+    codes = {r[0] for r in buy} & {r[0] for r in get}  # a different product as the gift is not a discount
+    return (int(n), nums[0] if n == nums[1] else nums[1], codes) if codes else None
+
+
 def parse(raw: bytes) -> Iterator[dict]:
     for p in _root(raw).iter():
         if p.tag.lower() != "promotion":
@@ -81,9 +112,20 @@ def parse(raw: bytes) -> Iterator[dict]:
             "club": 0 if _is_general_club(_child(p, "ClubID") or _child(p, "ClubId")) else 1,
             "second_unit": 1 if _SECOND_UNIT.search(desc) else 0,
         }
-        for it in p.iter():
-            if it.tag.lower() not in ("promotionitem", "item"):
-                continue
+        lines = [it for it in p.iter() if it.tag.lower() in ("promotionitem", "item")]
+        free = _free_units(desc, [(_child(it, "ItemCode").lstrip("0"), _child(it, "RewardType") or _child(p, "RewardType"),
+                                   _f(_child(it, "MinQty") or _child(p, "MinQty")),
+                                   _f(_child(it, "DiscountedPrice") or _child(p, "DiscountedPrice")),
+                                   _f(_child(it, "DiscountRate") or _child(p, "DiscountRate"))) for it in lines])
+        if free:
+            buy, get, codes = free
+            for code in sorted(c for c in codes if c):
+                yield {**base, "item_code": code, "reward_type": "free", "min_qty": buy + get, "total_price": buy,
+                       "max_qty": None, "second_unit": 0, "is_weighted": 0}
+            continue
+        if _GIFT.search(desc):
+            continue
+        for it in lines:
             code = _child(it, "ItemCode").lstrip("0")
             rt = _child(it, "RewardType") or _child(p, "RewardType")
             min_qty = _f(_child(it, "MinQty") or _child(p, "MinQty"))
@@ -104,6 +146,7 @@ class Deal:
     ends: str
     club: bool
     weighted: bool
+    free: bool = False  # "1+1": min_qty units together, of which total_price units are paid for
 
     @classmethod
     def from_row(cls, r) -> "Deal":
@@ -111,14 +154,14 @@ class Deal:
         if r["is_weighted"] and min_qty < 1:  # "0.01 ק״ג ב-5.90" = ₪5.90 per kg (sent as a per-kg price)
             min_qty = 1.0
         return cls(r["description"], min_qty, r["total_price"], r["max_qty"], bool(r["second_unit"]),
-                   r["ends"], bool(r["club"]), bool(r["is_weighted"]))
+                   r["ends"], bool(r["club"]), bool(r["is_weighted"]), r["reward_type"] == "free")
 
-    @property
+    @functools.cached_property
     def min_purchase(self) -> int | None:
         m = _MIN_PURCHASE.search(self.description)
         return int(m.group(1)) if m else None
 
-    @property
+    @functools.cached_property
     def limit(self) -> float | None:
         """Max units (or kg) per purchase, from MaxQty or the description."""
         if self.max_qty and self.max_qty >= max(self.min_qty, 1):
@@ -140,6 +183,11 @@ class Deal:
             if self.limit and self.limit >= 2:
                 pairs = min(pairs, int(self.limit // 2))
             return pairs * (shelf + self.total_price) + (qty - 2 * pairs) * shelf
+        if self.free:
+            bundles = int(qty // self.min_qty)
+            if self.limit and self.limit >= self.min_qty:
+                bundles = min(bundles, int(self.limit // self.min_qty))
+            return (qty - bundles * (self.min_qty - self.total_price)) * shelf if bundles else None
         unit = self.total_price / self.min_qty
         if not (0.10 * shelf <= unit <= 0.99 * shelf) or qty < self.min_qty:
             return None
@@ -157,6 +205,8 @@ class Deal:
     def unit_price(self, shelf: float) -> float:
         if self.second_unit:
             return (shelf + self.total_price) / 2
+        if self.free:
+            return shelf * self.total_price / self.min_qty
         return self.total_price / self.min_qty
 
     def plausible(self, shelf: float) -> bool:
@@ -182,16 +232,26 @@ def load(db, codes: list[str], stores: set, include_club: bool = False) -> dict[
     now = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
     out: dict[tuple, list[Deal]] = {}
     codes = list(set(codes))
+    if not stores:
+        return {}
+    area = [x for key in stores for x in key]
+    in_area = ",".join(["(?,?)"] * len(stores))
+    club = "" if include_club else " AND NOT coalesce(club, 0)"
+    made: dict[tuple, Deal] = {}  # one deal covers many products and branches: build it once
     for i in range(0, len(codes), 500):
         chunk = codes[i:i + 500]
         q = ",".join("?" * len(chunk))
         for r in db.conn.execute(
-            f"SELECT * FROM promos WHERE item_code IN ({q}) AND (starts = '' OR starts <= ?) AND (ends = '' OR ends >= ?)",
-            (*chunk, now, now),
+            "SELECT chain, store_id, item_code, description, min_qty, total_price, max_qty, second_unit, ends, club, is_weighted, reward_type "
+            f"FROM promos INDEXED BY promos_item WHERE item_code IN ({q}) AND (chain, store_id) IN (VALUES {in_area}) "
+            f"AND (starts = '' OR starts <= ?) AND (ends = '' OR ends >= ?){club}",
+            (*chunk, *area, now, now),
         ):
-            if (r["chain"], r["store_id"]) not in stores or (r["club"] and not include_club):
-                continue
-            out.setdefault((r["chain"], r["store_id"], r["item_code"]), []).append(Deal.from_row(r))
+            key = tuple(r)[3:]
+            d = made.get(key)
+            if d is None:
+                d = made[key] = Deal.from_row(r)
+            out.setdefault((r[0], r[1], r[2]), []).append(d)
     return out
 
 

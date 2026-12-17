@@ -5,6 +5,7 @@ shopping list share one definition.
 """
 from __future__ import annotations
 
+import functools
 import re
 
 # display order = a typical walk through the store
@@ -52,9 +53,12 @@ _RULES_TEXT = [
 RULES = [[cat, [w.replace("_", " ").lower() for w in words.split()]] for cat, words in _RULES_TEXT]
 
 _PREFIXES = "והבלמש"
+# one pattern per rule: many times faster than trying every keyword
+_RULES_RE = [(cat, re.compile(f" [{_PREFIXES}]?(?:" + "|".join(map(re.escape, words)) + ")")) for cat, words in RULES]
 _SUGAR_FREE = re.compile(r" (ללא|בלי|דל|מופחת|ללא תוספת) סוכר")
 
 
+@functools.lru_cache(maxsize=20000)
 def categorize(name: str, weighted: bool = False) -> str:
     """Same logic as categorize() in index.html: a keyword matches at a word start,
     also after a one-letter Hebrew prefix (ו/ה/ב/ל/מ/ש)."""
@@ -62,8 +66,8 @@ def categorize(name: str, weighted: bool = False) -> str:
     n = re.sub(r'["`״׳]', "", n)
     n = " " + " ".join(re.sub(r"[-–,()]", " ", n).split()) + " "
     n = _SUGAR_FREE.sub(" ", n)  # "קולה ללא סוכר" is a drink, not sugar
-    for cat, words in RULES:
-        if any(" " + w in n or any(" " + p + w in n for p in _PREFIXES) for w in words):
+    for cat, rule in _RULES_RE:
+        if rule.search(n):
             if cat == "frozen_packed":  # packed green beans = frozen; by kg = fresh
                 return "produce" if weighted else "frozen"
             return cat

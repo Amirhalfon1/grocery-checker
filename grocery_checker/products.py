@@ -177,6 +177,8 @@ def rebuild(db: DB) -> int:
         db.conn.execute("DELETE FROM name_words")
         db.conn.executemany("INSERT INTO name_words VALUES (?, ?)", [(w, len(b)) for w, b in word_brands.items()])
         db.conn.execute("INSERT OR REPLACE INTO meta VALUES ('products_built', datetime('now'))")
+    from grocery_checker import substitutes  # imports this module
+    substitutes.build_index(db)
     return len(rows)
 
 

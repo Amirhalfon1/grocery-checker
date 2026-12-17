@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import functools
 import re
+import threading
 
 from grocery_checker.products import display_name
 from grocery_checker.text import normalize, stem
@@ -51,8 +52,13 @@ _NOT_PURPOSE = {"לבן", "לבנה", "לבנים", "לבנות", "לימון", 
 _PCT = re.compile(r"(\d+(?:\.\d+)?)\s*%")
 
 
+def _built(db) -> str:
+    row = db.conn.execute("SELECT value FROM meta WHERE key = 'products_built'").fetchone()
+    return row[0] if row else ""
+
+
 @functools.lru_cache(maxsize=1)
-def _word_stats(db_path: str):
+def _word_stats(built: str):
     from grocery_checker.service import open_db
     db = open_db()
     brands = {r[0]: r[1] for r in db.conn.execute("SELECT word, brands FROM name_words")}
@@ -134,19 +140,20 @@ def find(db, code: str, area_prices, limit: int = 3, exclude: set | None = None,
     if not p or p["is_weighted"] or not p["base_qty"]:
         return []
     cands, same_ids = [], set()
+    ensure_index(db)
     core = _core(p["name"])
     if len(core) >= 2:
-        key = max(core, key=len)
         for r in db.conn.execute(
-                "SELECT * FROM products WHERE search_text LIKE ? AND base_kind = ? AND is_weighted = 0 AND item_code != ?",
-                (f"%{key}%", p["base_kind"], code)):
+                "SELECT p.* FROM product_cores c JOIN products p USING (item_code) "
+                "WHERE c.core = ? AND p.base_kind = ? AND p.item_code != ? ORDER BY p.rowid",
+                (_core_key(core), p["base_kind"], code)):
             # generic two-word names ("קפסולות קפה") must also be the same brand
-            if (r["base_qty"] and r["base_qty"] != p["base_qty"] and _core(r["name"]) == core
+            if (r["base_qty"] and r["base_qty"] != p["base_qty"]
                     and (len(core) >= 3 or (p["brand"] and r["brand"] == p["brand"]))
                     and 0.2 <= r["base_qty"] / p["base_qty"] <= 6 and not (exclude and r["item_code"] in exclude)):
                 cands.append(r)
                 same_ids.add(r["item_code"])
-    words = _type_words(p["name"], p["brand"], _word_stats(""))
+    words = _type_words(p["name"], p["brand"], _word_stats(_built(db)))
     rows = []
     if len(words) >= 2:  # one word ("סלק") is not enough to know what kind of product this is
         stems = [stem(w) for w in words]
@@ -154,8 +161,9 @@ def find(db, code: str, area_prices, limit: int = 3, exclude: set | None = None,
         forms = _forms(p["name"])
         purpose = _purpose(p["name"])
         rows = [r for r in db.conn.execute(
-            "SELECT * FROM products WHERE search_text LIKE ? AND base_kind = ? AND is_weighted = 0 AND item_code != ?",
-            (f"%{longest}%", p["base_kind"], code))]
+            "SELECT * FROM products WHERE item_code IN (SELECT item_code FROM product_words WHERE word >= ? AND word < ?) "
+            "AND search_text LIKE ? AND base_kind = ? AND is_weighted = 0 AND item_code != ? ORDER BY rowid",
+            (stems[0], stems[0] + "\uffff", f"%{longest}%", p["base_kind"], code))]
     for r in rows:
         if r["item_code"] in same_ids:
             continue
@@ -215,7 +223,7 @@ def search_queries(db, code: str = "", name: str = "") -> list[str]:
             name, brand = p["name"], p["brand"]
     if not name:
         return []
-    df, brand_words = _word_stats("")
+    df, brand_words = _word_stats(_built(db))
     own = set(normalize(brand).split())
     clean = display_name(name)
     if " - " in clean:  # "סטארבקס - קפסולות קפה": the part before the dash is the brand
@@ -234,42 +242,61 @@ def search_queries(db, code: str = "", name: str = "") -> list[str]:
     return [q for q in dict.fromkeys(out) if q]
 
 
-_SIZES: dict = {"built": None, "by_core": {}, "rows": {}}
+_core_key = lambda core: " ".join(sorted(core))
+_index_lock = threading.Lock()
 
 
-def _size_index(db) -> None:
-    """core name -> products (built once per product-catalog rebuild, ~0.6 s)."""
-    row = db.conn.execute("SELECT value FROM meta WHERE key = 'products_built'").fetchone()
-    built = row[0] if row else ""
-    if _SIZES["built"] == built:
-        return
-    by_core, rows = {}, {}
-    for r in db.conn.execute("SELECT item_code, name, brand, size, base_qty, base_kind FROM products "
-                             "WHERE is_weighted = 0 AND base_qty > 0"):
-        core = _core(r["name"])
-        if len(core) >= 2:
-            by_core.setdefault(core, []).append(r["item_code"])
-            rows[r["item_code"]] = (core, dict(r))
-    _SIZES.update(built=built, by_core=by_core, rows=rows)
+def build_index(db) -> None:
+    """Two lookup tables over the catalog, so finding substitutes doesn't read all the products each time:
+    product_cores – the name without sizes (the same product in other packs has the same core);
+    product_words – the first five words of the name (what kind of product it is)."""
+    cores, words = [], []
+    for code, name, qty in db.conn.execute("SELECT item_code, name, base_qty FROM products WHERE is_weighted = 0"):
+        core = _core(name)
+        if len(core) >= 2 and qty:
+            cores.append((_core_key(core), code))
+        words += [(w, code) for w in set(normalize(name).split()[:5])]
+    with db.conn:
+        for t, col, rows in (("product_cores", "core", cores), ("product_words", "word", words)):
+            db.conn.execute(f"DROP TABLE IF EXISTS {t}")
+            db.conn.execute(f"CREATE TABLE {t} ({col} TEXT, item_code TEXT, PRIMARY KEY ({col}, item_code)) WITHOUT ROWID")
+            db.conn.executemany(f"INSERT OR IGNORE INTO {t} VALUES (?, ?)", sorted(rows))
+        db.conn.execute("INSERT OR REPLACE INTO meta VALUES ('index_built', ?)", (_built(db),))
+
+
+def ensure_index(db) -> None:
+    """Normally built with the catalog; a database made by an older version gets it once here."""
+    ready = lambda: (db.conn.execute("SELECT value FROM meta WHERE key = 'index_built'").fetchone() or [None])[0] == _built(db)
+    if not ready():
+        with _index_lock:
+            if not ready():
+                build_index(db)
 
 
 def other_sizes(db, codes: list[str]) -> dict[str, list[dict]]:
     """The same product in other pack sizes (same rules as in find): code -> products."""
-    _size_index(db)
+    ensure_index(db)
+    mine, by_core = {}, {}
+    for r in _by_codes(db, "SELECT * FROM products WHERE is_weighted = 0 AND base_qty > 0 AND item_code IN ({q})", codes):
+        core = _core(r["name"])
+        if len(core) >= 2:
+            mine[r["item_code"]] = (core, r)
+    keys = list({_core_key(core) for core, _ in mine.values()})
+    for r in _by_codes(db, "SELECT c.core, p.* FROM product_cores c JOIN products p USING (item_code) "
+                           "WHERE c.core IN ({q}) ORDER BY p.rowid", keys):
+        by_core.setdefault(r["core"], []).append(r)
     out = {}
-    for code in codes:
-        if code not in _SIZES["rows"]:
-            continue
-        core, p = _SIZES["rows"][code]
-        got = []
-        for c in _SIZES["by_core"].get(core, []):
-            if c == code:
-                continue
-            r = _SIZES["rows"][c][1]
-            if (r["base_kind"] == p["base_kind"] and r["base_qty"] != p["base_qty"]
-                    and 0.2 <= r["base_qty"] / p["base_qty"] <= 6
-                    and (len(core) >= 3 or (p["brand"] and r["brand"] == p["brand"]))):
-                got.append(r)
+    for code, (core, p) in mine.items():
+        got = [r for r in by_core.get(_core_key(core), [])
+               if r["item_code"] != code and r["base_kind"] == p["base_kind"] and r["base_qty"] != p["base_qty"]
+               and 0.2 <= r["base_qty"] / p["base_qty"] <= 6
+               and (len(core) >= 3 or (p["brand"] and r["brand"] == p["brand"]))]
         if got:
             out[code] = got
     return out
+
+
+def _by_codes(db, sql: str, values: list[str]):
+    for i in range(0, len(values), 900):
+        chunk = values[i:i + 900]
+        yield from db.conn.execute(sql.format(q=",".join("?" * len(chunk))), chunk)

@@ -531,6 +531,7 @@ def serve(port: int = 8765, open_browser: bool = True, lan: bool = False) -> Non
             remember_area([c for p in PROFILES.values() for c in p["cities"]], None)
     os.environ["GC_RELOADED"] = "1"
     threading.Thread(target=_reload_on_change, args=(server,), daemon=True).start()
+    threading.Thread(target=service.warm_up, daemon=True).start()
     if cloud_store.PRICES_URL:  # small server: prices come ready from GitHub, nothing is downloaded from the chains here
         threading.Thread(target=cloud_store.prices_loop, args=(service.DATA / "prices.db",), daemon=True).start()
     else:

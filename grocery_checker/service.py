@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextvars
 import json
+import threading
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -28,6 +29,16 @@ class UserError(Exception):
 
 def open_db() -> DB:
     return DB(DATA / "prices.db")
+
+
+def warm_up() -> None:
+    """Right after the server starts: what the first calculation would otherwise wait for."""
+    try:
+        db = open_db()
+        products.ensure(db)
+        substitutes.ensure_index(db)
+    except Exception as e:
+        print(f"הכנה מראש נכשלה: {e}", flush=True)
 
 
 def open_cities() -> Cities:
@@ -130,14 +141,25 @@ def run_update(city_names: list[str], chains: list[str] | None, log: Callable[[s
     log("סיום עדכון.")
 
 
+def _area_rows(db: DB, codes: list[str], stores):
+    """Shelf prices of these products in these branches (filtered inside SQLite: far fewer rows to handle)."""
+    stores = list(stores)
+    if not stores:
+        return
+    in_area = ",".join(["(?,?)"] * len(stores))
+    area = [x for key in stores for x in key]
+    for i in range(0, len(codes), 5000):
+        chunk = codes[i:i + 5000]
+        yield from db.conn.execute(
+            f"SELECT chain, store_id, item_code, price FROM prices INDEXED BY prices_code "
+            f"WHERE item_code IN ({','.join('?' * len(chunk))}) AND (chain, store_id) IN (VALUES {in_area})", (*chunk, *area))
+
+
 def _area_prices(db: DB, codes: list[str], stores: set) -> dict[str, dict]:
     if not codes:
         return {}
-    q = ",".join("?" * len(codes))
     out: dict[str, dict] = {}
-    for r in db.conn.execute(f"SELECT chain, store_id, item_code, price FROM prices WHERE item_code IN ({q})", codes):
-        if (r["chain"], r["store_id"]) not in stores:
-            continue
+    for r in _area_rows(db, codes, stores):
         d = out.setdefault(r["item_code"], {"min": r["price"], "max": r["price"], "stores": 0, "chains": set(), "by_chain": {}})
         d["min"], d["max"] = min(d["min"], r["price"]), max(d["max"], r["price"])
         d["stores"] += 1
@@ -261,7 +283,7 @@ def _best_area_deal(deals: dict, code: str, shelf: float) -> dict | None:
             # deals with a condition ("מעל 100" = only in a basket over ₪100) are not a price you can count on
             if d.weighted or d.second_unit or d.min_purchase or not d.plausible(shelf):
                 continue
-            u = d.total_price / d.min_qty
+            u = d.unit_price(shelf)
             if best is None or u < best[0]:
                 best = (u, d, CHAINS[chain].NAME)
     return {**_deal_dict(best[1]), "chain": best[2], "unit": round(best[0], 2)} if best else None
@@ -308,6 +330,8 @@ def _deal_dict(d) -> dict:
     """Structured tags built from the deal's numbers (the chains' own descriptions are often cut off)."""
     if d.second_unit:
         price = f"השני ב-{_money(d.total_price)}"
+    elif d.free:
+        price = f"{d.total_price:g}+{d.min_qty - d.total_price:g}"
     elif d.weighted:
         price = f"{_money(d.total_price / d.min_qty)} לק״ג"
     elif d.min_qty == 1:
@@ -654,7 +678,27 @@ def _ddmm(ts: str) -> str:
     return f"{ts[8:10]}/{ts[5:7]}" if len(ts) >= 10 else ""
 
 
-_PROMO_CACHE: dict[tuple, tuple[float, list]] = {}
+_PROMO_CACHE: dict[tuple, tuple[tuple, list]] = {}
+_PROMO_LOCK = threading.Lock()
+
+
+def _cached_promos(key: tuple, make: Callable[[], list]) -> list:
+    """Kept until new prices arrive or the hour changes (deals start and end on the hour), for the last few
+    choices. One at a time: opening the page while it is being prepared waits for it instead of starting over."""
+    version = (prices_version(open_db()), datetime.now().strftime("%Y-%m-%d %H"))
+    with _PROMO_LOCK:
+        hit = _PROMO_CACHE.pop(key, None)
+        if not hit or hit[0] != version:
+            hit = (version, make())
+        _PROMO_CACHE[key] = hit  # last = most recent
+        while len(_PROMO_CACHE) > 3:
+            _PROMO_CACHE.pop(next(iter(_PROMO_CACHE)))
+    return hit[1]
+
+
+def prices_version(db: DB) -> tuple:
+    row = db.conn.execute("SELECT value FROM meta WHERE key = 'products_built'").fetchone()
+    return (row[0] if row else "", db.conn.execute("SELECT max(fetched_at) FROM promo_fetches").fetchone()[0])
 PROMO_SORTS = ("smart", "new", "discount", "ending", "price")
 
 
@@ -686,12 +730,7 @@ def browse_promos(chain: str, store_ids: list[int], query: str = "", offset: int
     if not store_ids:
         return {"total": 0, "promos": [], "cats": {}}
     key = (chain, tuple(store_ids), include_club, tuple(area_cities or []), tuple(area_chains or []))
-    hit = _PROMO_CACHE.get(key)
-    if not hit or time.time() - hit[0] > 600:
-        hit = (time.time(), _all_promos(chain, store_ids, include_club, area_cities, area_chains))
-        _PROMO_CACHE.clear()  # one area at a time is enough
-        _PROMO_CACHE[key] = hit
-    rows = hit[1]
+    rows = _cached_promos(key, lambda: _all_promos(chain, store_ids, include_club, area_cities, area_chains))
     toks = [stem(t) for t in tokens(query)] if query.strip() else []
     mine_set = {c.lstrip("0") for c in mine or [] if c}
     out = []
@@ -865,20 +904,26 @@ def _compare_in_area(db, page: list, chain: str, city_names: list[str], chains: 
         return
     info = area_stores(db, open_cities(), city_names, chains)
     codes = list({it["item_code"] for it in items})
-    q = ",".join("?" * len(codes))
     shelf: dict[str, dict] = {}
-    for r in db.conn.execute(f"SELECT chain, store_id, item_code, price FROM prices WHERE item_code IN ({q})", codes):
-        if (r["chain"], r["store_id"]) in info:
-            shelf.setdefault(r["item_code"], {})[(r["chain"], r["store_id"])] = r["price"]
+    order = {k: i for i, k in enumerate(info)}
+    for c, s, code, price in _area_rows(db, codes, info):
+        shelf.setdefault(code, {})[(c, s)] = price
     deals = promos.load(db, codes, set(info), include_club)
+    done: dict[tuple, tuple | None] = {}  # the same product often appears in several deals
     for it in items:
-        qty, best = it["qty"], None
-        for key, price in shelf.get(it["item_code"], {}).items():
-            costs = [price * qty] + [c for d in deals.get((*key, it["item_code"]), [])
-                                     if (c := d.cost(qty, price)) is not None]
-            unit = min(costs) / qty
-            if best is None or unit < best[0] - 0.005:
-                best = (unit, key)
+        qty, code = it["qty"], it["item_code"]
+        if (code, qty) not in done:
+            best = None
+            for key, price in sorted(shelf.get(code, {}).items(), key=lambda kv: order[kv[0]]):
+                unit = price
+                for d in deals.get((*key, code), ()):
+                    c = d.cost(qty, price)
+                    if c is not None and c / qty < unit:
+                        unit = c / qty
+                if best is None or unit < best[0] - 0.005:
+                    best = (unit, key)
+            done[(code, qty)] = best
+        best = done[(code, qty)]
         mine = it["after"] if it["after"] is not None else it["before"]
         if best is None:
             continue
@@ -985,7 +1030,8 @@ def store_prices(chain: str, store_id: int, items: list[dict], city_names: list[
                 cost = min(options, key=lambda x: x[0])[0]
                 b = pinfo.get(code) or {}
                 out[code] = {"shelf": shelf, "unit_best": round(unit, 2), "cost": round(cost, 2), "qty": qty,
-                             "deal": {**_deal_dict(deal), "min_qty": deal.min_qty, "total": deal.total_price,
+                             "deal": {**_deal_dict(deal), "min_qty": deal.min_qty,
+                                      "total": round(deal.total_price * (shelf if deal.free else 1), 2),
                                       "second": deal.second_unit} if deal else None,
                              "per100": products.unit_price(unit, b.get("base_qty"), b.get("base_kind"))}
             if key in info:
