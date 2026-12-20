@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextvars
 import json
+import statistics
 import threading
 import time
 from datetime import datetime, timedelta
@@ -1066,6 +1067,13 @@ def store_prices(chain: str, store_id: int, items: list[dict], city_names: list[
                 row["pricey"] = row["unit_best"] >= b["unit"] * PRICEY and diff * max(row["qty"], 1) >= PRICEY_MIN
         # where she'd buy it otherwise: her favourite chain (unless she is in it), else the cheapest chosen chain
         cb = by_chain.get(code, {})
+        us = sorted((u, c) for c, u in cb.items() if not chains or c in chains)
+        if us and row.get("shelf") is not None:
+            # the usual price: the middle one of her other chains, each counted once (Shufersal has ~30 branches)
+            here_unit, (u, c) = row["unit_best"], us[0]
+            row["usual"] = {"unit": round(statistics.median(x[0] for x in us), 2)}
+            if here_unit - u >= 2 and here_unit - u >= here_unit * 0.1:  # worth knowing: much cheaper elsewhere
+                row["usual"]["less"] = {"unit": u, "chain": CHAINS[c].NAME}
         for group in (favorites or [], chains or []):
             got = [(u, c) for c, u in cb.items() if c in group]
             if got:

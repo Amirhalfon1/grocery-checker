@@ -18,7 +18,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from grocery_checker import airdrop, categories, cloud_store, geo, images, service, sync
+from grocery_checker import airdrop, categories, cloud_store, geo, images, service, sync, wording
 from grocery_checker.chains import CHAINS, DEFAULT_CHAINS
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -28,7 +28,7 @@ ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 # "only" = the person sees only that simple page (and its list), not the household's list and cart.
 USERS = {
     "dana": {"name": "דנה", "env": "PASS_DANA", "only": None},
-    "amir": {"name": "אמיר", "env": "PASS_AMIR", "only": None},
+    "amir": {"name": "אמיר", "env": "PASS_AMIR", "only": None, "man": True},
     "yael": {"name": "יעל", "env": "PASS_YAEL", "only": "ima"},
 }
 _PASSWORDS = {u: os.environ.get(v["env"], "") for u, v in USERS.items()}
@@ -257,7 +257,7 @@ class Handler(BaseHTTPRequestHandler):
         if self._who() is not None:
             return True
         if path.startswith("/api/"):
-            self._json({"error": "צריך להתחבר מחדש – רענני את הדף"}, 401)
+            self._json({"error": "צריך להתחבר מחדש – יש לרענן את הדף"}, 401)
         else:
             self.send_response(303)
             self.send_header("Location", "/login?next=" + urllib.parse.quote(self.path))
@@ -320,6 +320,8 @@ class Handler(BaseHTTPRequestHandler):
         who = self._who()
         if who:
             boot += "window.ME = " + json.dumps({"name": USERS[who]["name"]}, ensure_ascii=False) + ";"
+            if USERS[who].get("man"):
+                html = wording.for_man(html)
         if boot:
             html = html.replace("<script>\nconst $ =", f"<script>{boot}</script>\n<script>\nconst $ =", 1)
         self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")

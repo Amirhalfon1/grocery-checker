@@ -576,7 +576,7 @@
       </div>
       <div class="items" id="items"></div>
     </div>
-    <div class="calc-bar"><button class="primary" id="planBtn">חשב את הסל הזול ביותר</button></div>
+    <div class="calc-bar"><button class="primary" id="planBtn">חשבי את הסל הזול ביותר</button></div>
   </section>
 
   <section id="view-promos">
@@ -599,7 +599,7 @@
   </section>
 
   <section id="view-results">
-    <div id="out"><div class="card empty">בנו רשימה ולחצו על <b>חשב את הסל הזול ביותר</b>.</div></div>
+    <div id="out"><div class="card empty">בני רשימה ולחצי על <b>חשבי את הסל הזול ביותר</b>.</div></div>
   </section>
 </main>
 
@@ -886,7 +886,7 @@ function renderNav() {
   const v = document.body.dataset.view, n = state.items.filter((i) => i.active !== false).length;
   const set = (el, cls, icon, label, fn) => { el.className = "nv" + (cls ? " " + cls : ""); el.innerHTML = ICON[icon] + `<span>${label}</span>`; el.onclick = fn; };
   set($("#navL"), v === "list" && !PROFILE ? "act" : v === "list" ? "on" : "", v === "list" && !PROFILE ? "calc" : "list",
-    v === "list" && !PROFILE ? `חשב סל${n ? " · " + n : ""}` : "רשימה",
+    v === "list" && !PROFILE ? `חשבי סל${n ? " · " + n : ""}` : "רשימה",
     () => v === "list" && !PROFILE ? $("#planBtn").click() : go("list"));
   if (PROFILE) set($("#navR"), v === "promos" ? "on" : "", "tag", "מבצעים", () => { go("promos"); pmInit(); });
   else if (v === "store" && curStore()) set($("#navR"), "act", "done", "סיימתי קניות", () => finishShopping());
@@ -991,7 +991,7 @@ function myPosition() {
 }
 async function pickStore(manual = false) {
   const el = $("#view-store");
-  el.innerHTML = `<div class="st-pick"><div class="near"><span style="font-size:28px">📍</span><b>מאתרת את הסניף…</b><div class="muted">צריך לאשר גישה למיקום</div></div></div>`;
+  el.innerHTML = `<div class="st-pick"><div class="near"><span style="font-size:28px">📍</span><b>מאתר את הסניף…</b><div class="muted">צריך לאשר גישה למיקום</div></div></div>`;
   let stores, pos = null;
   try { [stores, pos] = await Promise.all([loadStores(), manual ? null : myPosition()]); }
   catch (e) { el.innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
@@ -1135,22 +1135,24 @@ $("#view-store").addEventListener("click", (e) => {
 // "כבר הולכת לשם": products from her library with a deal here, or cheapest in the area here
 const libCodes = () => [...new Set(state.items.filter((i) => i.active === false && i.pin).map(itKey))];
 function pickWorth(prices) {
-  // worth taking here: at least ₪3 and 20% cheaper than at her usual chain (or, if it isn't sold there,
-  // the cheapest of the chains she picked); biggest saving first
+  // worth taking here: at least ₪2 and 15% cheaper than at her favourite chain (or, without one or if it
+  // isn't sold there, than the usual price in the area); biggest saving first
   const out = [];
   state.items.forEach((it) => {
     if (it.active !== false || !it.pin) return;
-    const k = itKey(it), p = prices[k], ref = p?.ref;
+    const k = itKey(it), p = prices[k];
+    const ref = p?.ref?.fav ? p.ref : p?.usual;  // "usual" = the middle price at the other chains she picked
     if (!p || p.shelf == null || !ref) return;
     const save = ref.unit - p.unit_best;
-    if (save < 3 || save < ref.unit * 0.2) return;
-    out.push({ it, k, p, ref, save, why: `ב${ref.chain} ${money(ref.unit)} · חוסכת ${money(save)}${p.deal ? ` · 🏷️ ${p.deal.price}` : ""}` });
+    if (save < 2 || save < ref.unit * 0.15) return;
+    out.push({ it, k, p, ref, save });
   });
   return out.sort((x, y) => y.save - x.save);
 }
-const worthRow = ({ it, k, p, ref, why }) => `<div class="line">
+const worthRow = ({ it, k, p, ref }) => `<div class="line">
     ${thumb(it.pin, false, "sm", it.info?.name || it.name)}
-    <div class="what"><div class="a">${esc(it.info?.name || it.name)}</div><div class="why-g">${esc(why)}</div></div>
+    <div class="what"><div class="a">${esc(it.info?.name || it.name)}</div>${p.deal ? `<div class="muted" style="font-size:12px">${p.deal.min_qty > 1 ? `רק בקניית ${+p.deal.min_qty}` : "במבצע"} · <bdi style="white-space:nowrap">${esc(p.deal.price)}</bdi></div>` : ""}
+      ${p.usual?.less ? `<div class="muted" style="font-size:12px">ב${esc(p.usual.less.chain)} עוד יותר זול: ${money(p.usual.less.unit)}</div>` : ""}</div>
     <div class="num">${money(p.unit_best)}<div class="muted" style="font-size:11px;font-weight:400">ליח׳ · <s>${money(ref.unit)}</s></div><button data-worthadd="${esc(k)}" style="display:block;margin-top:4px;padding:4px 10px;font-size:12px">➕ לרשימה</button></div></div>`;
 const worthList = (rows) => rows.slice(0, 5).map(worthRow).join("") + (rows.length > 5
   ? `<details><summary class="link" style="font-size:13px;padding:6px 0">עוד ${rows.length - 5}</summary>${rows.slice(5).map(worthRow).join("")}</details>` : "");
@@ -1279,7 +1281,7 @@ $("#view-home").addEventListener("click", (e) => {
   else if (a === "list") go("list");
   else if (a === "veg" || a === "shop") { imaScreen(a); go("list"); }
   else if (a === "promos") { go("promos"); pmInit(); if (!isMobile()) document.body.classList.add("promos-open"); }
-  else if (a === "last") { if (state.lastResult) go("results"); else { go("list"); toast("עוד לא חישבת סל – לחצי על ״חשב את הסל הזול ביותר״"); } }
+  else if (a === "last") { if (state.lastResult) go("results"); else { go("list"); toast("עוד לא חישבת סל – לחצי על ״חשבי את הסל הזול ביותר״"); } }
   else if (a === "store") openStore();
   else if (a === "soon") toast("בקרוב 🙂");
 });
@@ -1608,7 +1610,7 @@ function renderSearch(loading) {
   };
   const chip = (k, label, n) => `<button class="chip ${srch.cat === k ? "on" : ""}" data-scat="${k}">${label}${n != null ? ` <span>${n}</span>` : ""}</button>`;
   el.innerHTML = `<div class="srch-top"><button class="srch-back" data-sx aria-label="חזרה">${NI('<path d="M9 6l6 6-6 6"/>')}</button>
-      <div class="grow"><b>${esc(srch.q)}</b> <span class="muted">${loading ? "מחפשת…" : `· ${rows.length} מוצרים`}</span></div></div>
+      <div class="grow"><b>${esc(srch.q)}</b> <span class="muted">${loading ? "מחפש…" : `· ${rows.length} מוצרים`}</span></div></div>
     ${loading ? "" : `<div class="srch-chips">${chip("", "הכל")}${catOrder().filter(([k]) => cats[k]).map(([k, , label]) => chip(k, label, cats[k])).join("")}</div>
     <div class="srch-opts"><select id="srchChain"><option value="">כל הרשתות</option>${Object.entries(chains).sort((a, b) => b[1] - a[1])
         .map(([c, n]) => `<option value="${esc(c)}" ${c === ch ? "selected" : ""}>${esc(c)} (${n})</option>`).join("")}</select>
@@ -2338,7 +2340,7 @@ async function runPlan() {
     renderResult();
     if (isMobile()) go("results");
   } catch (e) { toast(e.message); }
-  finally { $("#planBtn").disabled = false; $("#planBtn").textContent = "חשב את הסל הזול ביותר"; $("#out").classList.remove("busy"); }
+  finally { $("#planBtn").disabled = false; $("#planBtn").textContent = "חשבי את הסל הזול ביותר"; $("#out").classList.remove("busy"); }
 }
 
 // quantity as a small badge on the picture corner, only when more than one
