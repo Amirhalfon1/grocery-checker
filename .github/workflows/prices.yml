@@ -1,9 +1,9 @@
-# Twice a day: download prices and deals for the area and publish a ready database
+# A few times a day (a chain's site is sometimes unreachable for one run): download prices and deals for the area and publish a ready database
 # (release "prices") for the app on Render. Keeps the previous one, so price history builds up.
 name: prices
 on:
   schedule:
-    - cron: "0 3,11 * * *"   # about 05:00/06:00 and 13:00/14:00 in Israel
+    - cron: "17 2,6,10,14,18 * * *"   # UTC; GitHub often starts these late. Branches under 6 hours old are skipped
   workflow_dispatch:
   push:
     branches: [local-data]   # the home computer sent the chains that refuse servers abroad: merge and publish
@@ -34,8 +34,11 @@ jobs:
           GC_CREDENTIALS: ${{ secrets.GC_CREDENTIALS }}
         run: |
           CHAINS=$(python -c "from grocery_checker.chains import DEFAULT_CHAINS as d; from grocery_checker.sync import LOCAL_CHAINS as l; print(','.join(c for c in d if c not in l))")
-          python -m grocery_checker update --max-age-hours 6 --chains "$CHAINS" \
-            --city "ראשון לציון" --city "רחובות" --city "חולון" --city "נס ציונה"
+          for pass in 1 2; do   # the second pass only retries what failed
+            python -m grocery_checker update --max-age-hours 6 --chains "$CHAINS" \
+              --city "ראשון לציון" --city "רחובות" --city "חולון" --city "נס ציונה"
+            [ "$pass" = 2 ] || sleep 240
+          done
       - name: Chains from the home computer
         run: |
           if git fetch -q --depth 1 origin local-data; then

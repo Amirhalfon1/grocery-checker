@@ -15,6 +15,7 @@ import tempfile
 from pathlib import Path
 
 # refused from abroad (checked from GitHub, Dec 2026): 403 / no answer
+# (these come only from the computer; the others are sent as a backup for days their site fails there)
 LOCAL_CHAINS = ("hazi_hinam", "carrefour", "victory", "super_pharm", "mahsani_hashuk")
 _TABLES = ("stores", "prices", "price_history", "fetches", "promos", "promo_fetches")
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,7 +30,7 @@ def export(db_path: Path, out: Path, cities: list[str]) -> int:
     con.execute("ATTACH DATABASE ? AS src", (str(db_path),))
     in_area, _ = service.city_filter(service.open_cities(), cities)
     keys = [(s["chain"], s["store_id"]) for s in service.open_db().stores()
-            if s["chain"] in LOCAL_CHAINS and in_area(s)]
+            if in_area(s)]  # the other chains too: GitHub uses them when its own copy is older
     with con:
         con.execute("CREATE TEMP TABLE area (chain TEXT, store_id INTEGER)")
         con.executemany("INSERT INTO area VALUES (?, ?)", keys)
@@ -50,12 +51,18 @@ def merge(db_path: Path, extra: Path, log=print) -> None:
     con = db.conn
     con.executescript(promos.SCHEMA)  # a first database may not have the deals tables yet
     con.execute("ATTACH DATABASE ? AS x", (str(extra),))
-    for chain in LOCAL_CHAINS:
+    for chain in [r[0] for r in con.execute("SELECT DISTINCT chain FROM x.fetches ORDER BY 1")]:
         new = con.execute("SELECT max(fetched_at) FROM x.fetches WHERE chain = ?", (chain,)).fetchone()[0]
         old = con.execute("SELECT max(fetched_at) FROM main.fetches WHERE chain = ?", (chain,)).fetchone()[0]
         if not new or (old and old >= new):
             log(f"{chain}: אין עדכון מהמחשב ({new or 'אין'})")
             continue
+        if chain not in LOCAL_CHAINS:  # all of its branches must be newer, not just one
+            have = {r[0]: r[1] for r in con.execute("SELECT store_id, fetched_at FROM main.fetches WHERE chain = ?", (chain,))}
+            mine = {r[0]: r[1] for r in con.execute("SELECT store_id, fetched_at FROM x.fetches WHERE chain = ?", (chain,))}
+            if any(mine.get(sid, "") <= at for sid, at in have.items()):
+                log(f"{chain}: נשאר העותק של GitHub")
+                continue
         with con:
             for t in _TABLES:
                 if t != "price_history":

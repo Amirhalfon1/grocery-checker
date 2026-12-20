@@ -473,6 +473,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(service.product_info(body.get("codes") or []))
             elif self.path == "/api/update":
                 service.city_filter(service.open_cities(), cities)  # validate before starting
+                if cloud_store.PRICES_URL:  # the chains refuse this server: prices come ready from GitHub
+                    self._json({"cloud": True, **_opened(cities, chains)})
+                    return
                 self._json({"started": JOB.start(cities, chains, bool(body.get("force")))})
             elif self.path == "/api/prices-stamp":
                 self._json(_prices_stamp(cities, chains))
