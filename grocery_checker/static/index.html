@@ -424,9 +424,11 @@
   .home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: start;
           background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; min-height: 104px; }
-  .tile .ic { font-size: 26px; line-height: 1; } .tile b { font-size: 16px; } .tile span { color: var(--muted); font-size: 13px; line-height: 1.35; }
+  .ico { flex: none; } .cat-h .ico, .st-sec .cat .ico, .group-h .ico, .st-sec > .h .ico, .wh .ico, .cat-mini .ico { color: var(--accent); }
+  .big-ic { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 20px; }
+  .tile .ic { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--accent-soft); font-size: 20px; line-height: 1; margin-bottom: 2px; }
+  .tile span.ic, body.ima .tile span.ic { color: var(--accent); font-size: 20px; } .tile .ic .ico { vertical-align: 0; } .tile.main span.ic, body.ima .tile.main span.ic { background: rgba(255,255,255,.16); color: #fff; } .tile b { font-size: 16px; } .tile span { color: var(--muted); font-size: 13px; line-height: 1.35; }
   .tile.wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; min-height: 0; }
-  .tile.wide .ic { font-size: 30px; }
   .tile.main { background: var(--accent); border-color: var(--accent); color: #fff; padding: 18px 16px; }
   .tile.main span { color: rgba(255,255,255,.8); } .tile.main b { font-size: 18px; }
   .tile .hot { color: var(--bad); font-weight: 600; }
@@ -435,7 +437,7 @@
   body.ima .tile span { font-size: 14px; }
   #homeBtn { display: none; }
   .bc { width: 1.25em; height: 1em; vertical-align: -0.12em; }
-  .tile .ic .bc { width: 30px; height: 24px; }
+  .tile .ic .bc { width: 24px; height: 19px; }
   /* in the store: her list with this branch's prices, a cart, and the scanner at the thumb */
   #view-store { display: none; }
   body[data-view="store"] #view-store { display: block; }
@@ -522,9 +524,9 @@
 <header>
   <h1><img class="logo" src="/icon.svg" alt=""> תוף מרקט</h1>
   <div class="hdr-actions">
-    <button id="homeBtn" class="hdr-btn">🏠 בית</button>
-    <button id="promosToggle" class="hdr-btn">🏷️ מבצעים בסניפים</button>
-    <button id="setBtn" class="hdr-btn set-btn" title="הגדרות: אזור, רשתות וחישוב">⚙️ <span id="setSummary"></span></button>
+    <button id="homeBtn" class="hdr-btn"><i data-ico="home"></i> בית</button>
+    <button id="promosToggle" class="hdr-btn"><i data-ico="tag"></i> מבצעים בסניפים</button>
+    <button id="setBtn" class="hdr-btn set-btn" title="הגדרות: אזור, רשתות וחישוב"><i data-ico="gear"></i> <span id="setSummary"></span></button>
   </div>
 </header>
 
@@ -711,6 +713,36 @@ const KIND_ICONS = {
   plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
   bag: '<path d="M5 8h14l1 13H4zM8.5 8V7a3.5 3.5 0 0 1 7 0v1"/>',
 };
+// the app's icons: one line style everywhere, in the size and colour of the text around them
+const CAT_ICON = { bread: "loaf", dairy: "milk", meat: "chicken", dry: "pasta", canned: "can", snacks: "cookie", drinks: "drink", alcohol: "wine", cleaning: "spray", other: "bag" };
+const UI_ICONS = {
+  loaf: '<path d="M3 14.5C3 9.5 7 7 12 7s9 2.5 9 7.5V18H3zM8 8.5l1.5 4M12.5 7.5l1.5 4M17 9l1 3"/>',
+  produce: '<path d="M12 8c-2-2-7-1.5-7 4.5C5 17 8 21 10 21c1 0 1.3-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8.5C19 6.5 14 6 12 8zM12 8c0-2.5 1-4 3.5-5"/>',
+  tag: '<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
+  bulb: '<path d="M9 17.5c0-2.5-3-4-3-7.5a6 6 0 0 1 12 0c0 3.5-3 5-3 7.5zM9.5 21h5"/>',
+  cart: '<path d="M3 4h2l2.4 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+  store: '<path d="M4 9l1.5-5h13L20 9M4 9h16v11H4zM9 20v-6h6v6"/>',
+  receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
+  swap: '<path d="M4 9h15l-4-4M20 15H5l4 4"/>',
+  box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>',
+  place: '<path d="M12 21c-4-4.5-6.5-7.5-6.5-11a6.5 6.5 0 0 1 13 0c0 3.5-2.5 6.5-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  coins: '<circle cx="12" cy="12" r="8.5"/><path d="M9 15.5v-7h3a2 2 0 0 1 2 2v3M15 8.5v7h-3"/>',
+  warn: '<path d="M12 4 2.5 20h19zM12 10v4.5M12 17.3v0"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  chart: '<path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.5"/>',
+  pin: '<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',
+  gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+};
+// a function (not a constant) so it can be used by code above; sizes are inside, so the exported page looks the same
+function I(name) {
+  const key = CAT_ICON[name] || name;
+  return `<svg class="ico" viewBox="0 0 24 24" width="1.2em" height="1.2em" style="vertical-align:-.25em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${UI_ICONS[key] || KIND_ICONS[key] || ""}</svg>`;
+}
+document.querySelectorAll("[data-ico]").forEach((el) => { el.outerHTML = I(el.dataset.ico); });
 // the kind by a word in the name; "~" at a word's end = any ending (חולצ~: חולצה, חולצות)
 const kindWords = (rows) => rows.map(([k, w]) => [k, new RegExp(`(?:^|\\s)[והבלמש]?(?:${w.split("|").map((x) => x.endsWith("~") ? x.slice(0, -1) : x + "(?=\\s|$)").join("|")})`)]);
 // these win over the category: "פיגמה וופל" is clothes, "סוללות תריסר" aren't paper
@@ -771,7 +803,7 @@ function thumb(code, weighted, cls = "", name = "") {
 const metaTags = (_brand, size) => size ? `<span class="tag size">${esc(size)}</span>` : "";
 
 // a deal as separate tags: price ("2 ב-₪30") · limit · validity; the chain's own text is in the tooltip
-const dealTags = (d, cls = "", icon = "🏷️") => !d ? "" : `<div class="deals" title="${esc(d.text)}">
+const dealTags = (d, cls = "", icon = I("tag")) => !d ? "" : `<div class="deals" title="${esc(d.text)}">
   <span class="deal ${cls}">${icon} ${esc(d.price)}</span>${d.tags.slice(1).map((t) => `<span class="deal ${cls} sub">${esc(t)}</span>`).join("")}${d.until ? `<span class="deal ${cls} sub">בתוקף עד ${esc(d.until)}</span>` : ""}</div>`;
 const dealTag = (d, cls = "") => dealTags(d, cls);
 // "4 ב-₪20" -> "4 ב-₪20 · ₪5.00 ליח׳": a multi-buy deal shows what one unit costs
@@ -784,27 +816,27 @@ function planTips(it) {
   const k = itKey(it), line = p.stores.flatMap((x) => x.items).find((l) => l.pin && l.pin.replace(/^0+/, "") === k);
   if (!line) return "";
   const u = line.upsell, more = u && u.min_qty > line.qty  // the deal itself is already on the chip: just the button
-    ? `<button class="link buy-n" data-buymore="${u.min_qty}" data-pin="${esc(line.pin)}" data-raw="${esc(line.raw)}">💡 לקנות ${u.min_qty} במבצע · ${money(u.unit)} ליח׳</button>` : "";
+    ? `<button class="link buy-n" data-buymore="${u.min_qty}" data-pin="${esc(line.pin)}" data-raw="${esc(line.raw)}">${I("bulb")} לקנות ${u.min_qty} במבצע · ${money(u.unit)} ליח׳</button>` : "";
   return more + tipsHtml(line);
 }
 function tipsHtml(it) {
   // the same kind of tip ("buy 2") in a selected chain and in another chain: one line, cheapest first
   // the "buy more" deal has its own line (buyMoreHtml); the toggle keeps the rest
-  const parts = [it.hint ? dealTags(it.hint, "hint", "💡") : "", outsideTag(it.outside),
+  const parts = [it.hint ? dealTags(it.hint, "hint", I("bulb")) : "", outsideTag(it.outside),
                  it.cheaper?.length ? cheaperList(it) : ""].filter(Boolean);
   if (!parts.length) return "";
-  return `<details class="tips"><summary>💡 ${parts.length === 1 ? "הצעה לחיסכון" : parts.length + " הצעות לחיסכון"}</summary>${parts.join("")}</details>`;
+  return `<details class="tips"><summary>${I("bulb")} ${parts.length === 1 ? "הצעה לחיסכון" : parts.length + " הצעות לחיסכון"}</summary>${parts.join("")}</details>`;
 }
-const cheaperList = (it) => `<div class="tip-h">💸 תחליפים זולים יותר (מחיר ל${esc(it.cheaper[0].per)})</div>` +
+const cheaperList = (it) => `<div class="tip-h">${I("coins")} תחליפים זולים יותר (מחיר ל${esc(it.cheaper[0].per)})</div>` +
   it.cheaper.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm", c.name)}
-    <div class="grow"><div>${c.other_size ? `<span class="tag size">📦 אותו מוצר, אריזה אחרת</span> ` : ""}${esc(c.name)}</div><div class="muted" style="font-size:12px">${money(c.price)} · ${money(c.unit_price)} ל${esc(c.per)} במקום ${money(c.orig_unit_price)} (−${c.saving_pct}%) · ${esc(c.chains.slice(0, 3).join(", "))}</div></div>
-    <button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">➕ כתחליף</button></div>`).join("");
+    <div class="grow"><div>${c.other_size ? `<span class="tag size">${I("box")} אותו מוצר, אריזה אחרת</span> ` : ""}${esc(c.name)}</div><div class="muted" style="font-size:12px">${money(c.price)} · ${money(c.unit_price)} ל${esc(c.per)} במקום ${money(c.orig_unit_price)} (−${c.saving_pct}%) · ${esc(c.chains.slice(0, 3).join(", "))}</div></div>
+    <button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">+ כתחליף</button></div>`).join("");
 
 // cheaper product of the same kind (price per 100 g / 100 ml / unit), can be added as a substitute
-const cheaperHtml = (it) => !it.cheaper?.length ? "" : `<details class="cheaper"><summary>💸 ${it.cheaper.length === 1 ? "תחליף זול יותר" : it.cheaper.length + " תחליפים זולים יותר"} – עד ${it.cheaper[0].saving_pct}% פחות ל${esc(it.cheaper[0].per)}</summary>
+const cheaperHtml = (it) => !it.cheaper?.length ? "" : `<details class="cheaper"><summary>${I("coins")} ${it.cheaper.length === 1 ? "תחליף זול יותר" : it.cheaper.length + " תחליפים זולים יותר"} – עד ${it.cheaper[0].saving_pct}% פחות ל${esc(it.cheaper[0].per)}</summary>
   ${it.cheaper.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm", c.name)}
     <div class="grow"><div>${esc(c.name)}</div><div class="muted" style="font-size:12px">${money(c.price)} · ${money(c.unit_price)} ל${esc(c.per)} במקום ${money(c.orig_unit_price)} · ${esc(c.chains.slice(0, 3).join(", "))}</div></div>
-    <button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">➕ כתחליף</button></div>`).join("")}</details>`;
+    <button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">+ כתחליף</button></div>`).join("")}</details>`;
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-addalt]"); if (!b) return;
   const item = state.items.find((x) => x.pin && x.pin === b.dataset.for);
@@ -816,14 +848,14 @@ document.addEventListener("click", (e) => {
 });
 
 // cheaper in a chain that is not selected in the filters (same cities)
-const outsideTag = (t) => !t ? "" : `<div class="deals" title="${esc(t.store)}"><span class="deal outside">🔎 מחוץ לרשתות שבחרת: ב${esc(t.chain)} ${t.kind === "price"
+const outsideTag = (t) => !t ? "" : `<div class="deals" title="${esc(t.store)}"><span class="deal outside">${I("search")} מחוץ לרשתות שבחרת: ב${esc(t.chain)} ${t.kind === "price"
   ? `זה ${money(t.total)} במקום ${money(t.inside)}${t.deal ? ` (מבצע ${esc(t.deal.price)}${t.deal.until ? ", עד " + esc(t.deal.until) : ""})` : ""}`
   : `יש מבצע ${esc(t.deal.price)} – ${money(t.unit)} ליחידה במקום ${money(t.inside_unit)}${t.deal.until ? ", עד " + esc(t.deal.until) : ""}`}</span></div>`;
 // a cheaper multi-buy deal somewhere else in the area, as one plain sentence
 function multiTag(u, o) {
   const opts = [{ where: u.chains.join(" וב"), price: u.price, unit: u.unit, until: u.until, out: false },
                 { where: o.chain, price: o.deal.price, unit: o.unit, until: o.deal.until, out: true }].sort((a, b) => a.unit - b.unit);
-  return `<div class="deals"><span class="deal hint">💡 כדאי לדעת – מבצעים על כמה יחידות (עכשיו ${money(u.now_unit)} ליח׳): ${opts.map((x) =>
+  return `<div class="deals"><span class="deal hint">${I("bulb")} כדאי לדעת – מבצעים על כמה יחידות (עכשיו ${money(u.now_unit)} ליח׳): ${opts.map((x) =>
     `ב${esc(x.where)}${x.out ? " (לא בין הרשתות שבחרת)" : ""} ${esc(x.price)} = ${money(x.unit)} ליח׳`).join(" · ")}${opts[0].until ? `, עד ${esc(opts[0].until)}` : ""}</span></div>`;
 }
 // "buy 4?": one line under the product, with a button that sets the quantity on the list
@@ -831,7 +863,7 @@ function buyMoreHtml(it) {
   const u = it.upsell;
   if (!u || !(u.min_qty > it.qty)) return "";
   const n = u.min_qty;
-  return `<div class="buy-more">💡 ${esc(u.price)} ב${esc(u.chains.join(" / "))} = ${money(u.unit)} ליח׳ (עכשיו ${money(u.now_unit)})
+  return `<div class="buy-more">${I("bulb")} ${esc(u.price)} ב${esc(u.chains.join(" / "))} = ${money(u.unit)} ליח׳ (עכשיו ${money(u.now_unit)})
     <button class="link" data-buymore="${n}" data-pin="${esc(it.pin || "")}" data-raw="${esc(it.raw)}">לקנות ${n}</button></div>`;
 }
 document.addEventListener("click", (e) => {
@@ -841,7 +873,7 @@ document.addEventListener("click", (e) => {
   item.qty = +b.dataset.buymore; renderItems(); saveListSoon();
   toast(`הכמות עודכנה ל-${item.qty}. מחשב מחדש…`); runPlan();
 });
-const upsellTag = (u) => !u ? "" : `<div class="deals" title="${esc(u.text)}"><span class="deal hint">💡 כדאי לדעת: ב${esc(u.chains.join(" וב"))} יש מבצע ${esc(u.price)} (${money(u.unit)} ליחידה במקום ${money(u.now_unit)})${u.until ? ", בתוקף עד " + esc(u.until) : ""}</span></div>`;
+const upsellTag = (u) => !u ? "" : `<div class="deals" title="${esc(u.text)}"><span class="deal hint">${I("bulb")} כדאי לדעת: ב${esc(u.chains.join(" וב"))} יש מבצע ${esc(u.price)} (${money(u.unit)} ליחידה במקום ${money(u.now_unit)})${u.until ? ", בתוקף עד " + esc(u.until) : ""}</span></div>`;
 
 // tap a product picture: see it large (a sharper version when there is one); "wrong picture?" hides it
 document.addEventListener("click", (e) => {
@@ -922,10 +954,10 @@ function renderHome() {
   if (PROFILE) {
     el.innerHTML = `<div class="home-hi"><b>${hi}</b></div>
       <div class="home-grid">
-        <button class="tile wide" data-home="veg"><span class="ic">🥬</span><div><b>פירות וירקות</b><br><span>${items(active("veg"))}</span></div></button>
-        <button class="tile wide" data-home="shop"><span class="ic">🛒</span><div><b>סופר</b><br><span>${items(active("shop"))}</span></div></button>
+        <button class="tile wide" data-home="veg"><span class="ic">${I("produce")}</span><div><b>פירות וירקות</b><br><span>${items(active("veg"))}</span></div></button>
+        <button class="tile wide" data-home="shop"><span class="ic">${I("cart")}</span><div><b>סופר</b><br><span>${items(active("shop"))}</span></div></button>
         <button class="tile wide main" data-home="scan"><span class="ic">${BARCODE}</span><div><b>סריקת מוצר</b><br><span>המחיר בחצי חינם</span></div></button>
-        <button class="tile wide" data-home="promos"><span class="ic">🏷️</span><div><b>מבצעים</b><br><span>${deals ? `<span class="hot">${deals} מוצרים שלך במבצע</span>` : "בחצי חינם השבוע"}</span></div></button>
+        <button class="tile wide" data-home="promos"><span class="ic">${I("tag")}</span><div><b>מבצעים</b><br><span>${deals ? `<span class="hot">${deals} מוצרים שלך במבצע</span>` : "בחצי חינם השבוע"}</span></div></button>
       </div>`;
     return;
   }
@@ -936,11 +968,11 @@ function renderHome() {
   el.innerHTML = `<div class="home-hi"><b>${hi}</b></div>
     <div class="home-grid">
       <button class="tile wide main" data-home="scan"><span class="ic">${BARCODE}</span><div><b>סריקת מוצר</b><br><span>להוסיף לרשימה או לבדוק מחיר</span></div></button>
-      <button class="tile" data-home="list"><span class="ic">📝</span><b>רשימת הקניות</b><span>${items(active())}</span></button>
-      <button class="tile" data-home="last"><span class="ic">🛒</span><b>עגלה</b><span>${lpText}</span></button>
-      <button class="tile" data-home="promos"><span class="ic">🏷️</span><b>מבצעים</b><span>${deals ? `<span class="hot">${deals} מוצרים שלך במבצע</span>` : "מבצעים בסניפים באזור"}</span></button>
-      <button class="tile" data-home="store"><span class="ic">🏪</span><b>אני בסופר</b><span>${storeTileText()}</span></button>
-      <button class="tile wide" data-home="soon"><span class="soon">בקרוב</span><span class="ic">🧾</span><div><b>האם אני קונה בזול?</b><br><span>להעלות קבלה ולהשוות</span></div></button>
+      <button class="tile" data-home="list"><span class="ic">${I("list")}</span><b>רשימת הקניות</b><span>${items(active())}</span></button>
+      <button class="tile" data-home="last"><span class="ic">${I("cart")}</span><b>עגלה</b><span>${lpText}</span></button>
+      <button class="tile" data-home="promos"><span class="ic">${I("tag")}</span><b>מבצעים</b><span>${deals ? `<span class="hot">${deals} מוצרים שלך במבצע</span>` : "מבצעים בסניפים באזור"}</span></button>
+      <button class="tile" data-home="store"><span class="ic">${I("store")}</span><b>אני בסופר</b><span>${storeTileText()}</span></button>
+      <button class="tile wide" data-home="soon"><span class="soon">בקרוב</span><span class="ic">${I("receipt")}</span><div><b>האם אני קונה בזול?</b><br><span>להעלות קבלה ולהשוות</span></div></button>
     </div>`;
 }
 function dayLabel(t) {
@@ -1000,7 +1032,7 @@ function myPosition() {
 }
 async function pickStore(manual = false) {
   const el = $("#view-store");
-  el.innerHTML = `<div class="st-pick"><div class="near"><span style="font-size:28px">📍</span><b>מאתר את הסניף…</b><div class="muted">צריך לאשר גישה למיקום</div></div></div>`;
+  el.innerHTML = `<div class="st-pick"><div class="near"><span class="big-ic">${I("place")}</span><b>מאתר את הסניף…</b><div class="muted">צריך לאשר גישה למיקום</div></div></div>`;
   let stores, pos = null;
   try { [stores, pos] = await Promise.all([loadStores(), manual ? null : myPosition()]); }
   catch (e) { el.innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
@@ -1010,10 +1042,10 @@ async function pickStore(manual = false) {
   const row = (s) => `<button data-pick="${s.chain}:${s.store_id}"><b>${esc(s.chain_name)}</b> ${esc(s.name)}<span class="d">${distTxt(s.d)}</span></button>`;
   const chains = [...new Map(stores.map((s) => [s.chain, s.chain_name])).entries()].sort((a, b) => a[1].localeCompare(b[1], "he"));
   el.innerHTML = `<div class="st-pick">
-    ${near ? `<div class="near"><span style="font-size:28px">📍</span><b>את ב${esc(near.chain_name)} ${esc(near.name)}?</b>
+    ${near ? `<div class="near"><span class="big-ic">${I("place")}</span><b>את ב${esc(near.chain_name)} ${esc(near.name)}?</b>
         <div class="muted">${esc(near.address)}${near.address ? " · " : ""}${distTxt(near.d)} ממך</div>
         <button class="primary" data-pick="${near.chain}:${near.store_id}">כן, נכנסים</button></div>`
-      : `<div class="near"><span style="font-size:28px">🏪</span><b>באיזה סניף את?</b><div class="muted">${pos ? "לא מצאתי סניף צמוד אלייך" : "בלי מיקום – בחירה מהרשימה"}</div></div>`}
+      : `<div class="near"><span class="big-ic">${I("store")}</span><b>באיזה סניף את?</b><div class="muted">${pos ? "לא מצאתי סניף צמוד אלייך" : "בלי מיקום – בחירה מהרשימה"}</div></div>`}
     ${pos ? `<div class="muted">${near ? "או סניף אחר קרוב:" : "הסניפים הקרובים:"}</div>
       <div class="st-list">${stores.filter((s) => s !== near && s.d != null).slice(0, 4).map(row).join("")}</div>` : ""}
     <div class="muted">בחירה לפי רשת:</div>
@@ -1101,8 +1133,8 @@ async function renderStore() {
       <input type="checkbox" class="ck" data-got="${esc(k)}" ${c.got[k] ? "checked" : ""}>
       ${withQty(thumb(it.pin || "", it.info?.weighted, "sm", it.info?.name || it.name), it.qty)}
       <div style="min-width:0"><div class="nm">${esc(it.info?.name || it.name)}</div>
-        ${inPlan ? `<div class="tag">📍 לפי הסל</div>` : ""}${note || ""}${why ? `<div class="why">${esc(why)}</div>` : ""}</div>
-      <div class="pr">${p?.cost != null ? money(p.cost) : "—"}${p?.deal ? `<span class="deal">🏷️ ${esc(p.deal.price)}</span>` : ""}${p?.per100 ? unitHtml(p.per100) : ""}</div></label>`;
+        ${inPlan ? `<div class="tag">${I("place")} לפי הסל</div>` : ""}${note || ""}${why ? `<div class="why">${esc(why)}</div>` : ""}</div>
+      <div class="pr">${p?.cost != null ? money(p.cost) : "—"}${p?.deal ? `<span class="deal">${I("tag")} ${esc(p.deal.price)}</span>` : ""}${p?.per100 ? unitHtml(p.per100) : ""}</div></label>`;
   const byCat = (rows) => {
     const g = {}; rows.forEach((r) => (g[catOf(r.it)] ||= []).push(r));
     return catOrder().filter(([k]) => g[k]).map(([k, icon, label]) => `<div class="cat">${icon} ${label}</div>` +
@@ -1111,9 +1143,9 @@ async function renderStore() {
   const tot = Object.values(c.got).reduce((a, x) => a + (x.cost || 0), 0);
   const est = here.reduce((a, r) => a + (r.p?.cost || 0), 0) + extras.reduce((a, x) => a + (c.got[x.k]?.cost || 0), 0);
   const n = Object.keys(c.got).length, all = here.length + extras.length;
-  el.innerHTML = `<div class="st-head"><span style="font-size:24px">🏪</span><div class="grow"><b>${esc(s.chain_name)} ${esc(s.name)}</b>
+  el.innerHTML = `<div class="st-head"><span class="big-ic">${I("store")}</span><div class="grow"><b>${esc(s.chain_name)} ${esc(s.name)}</b>
       <div class="muted">${esc(s.address || "")}</div></div><button class="link" data-st="change">החלפה</button></div>
-    <div class="st-sec"><div class="h">🛒 לקנות כאן <span class="muted">(${here.length})</span></div>
+    <div class="st-sec"><div class="h">${I("cart")} לקנות כאן <span class="muted">(${here.length})</span></div>
       ${here.length && !LS.get("gc-swiped") ? `<div class="cat">החלקה שמאלה מורידה מוצר מהקנייה הזו</div>` : ""}
       ${here.length ? byCat(here) : `<div class="st-row muted">אין מוצרים ברשימה. אפשר לסרוק מוצרים מהמדף.</div>`}</div>
     ${worthSec(pickWorth(st.prices))}
@@ -1206,10 +1238,10 @@ const worthRow = ({ it, k, p, ref }) => `<div class="line">
     ${thumb(it.pin, false, "sm", it.info?.name || it.name)}
     <div class="what"><div class="a">${esc(it.info?.name || it.name)}</div>${p.deal ? `<div class="muted" style="font-size:12px">${p.deal.min_qty > 1 ? `רק בקניית ${+p.deal.min_qty}` : "במבצע"} · <bdi style="white-space:nowrap">${esc(p.deal.price)}</bdi></div>` : ""}
       ${p.usual?.less ? `<div class="muted" style="font-size:12px">ב${esc(p.usual.less.chain)} עוד יותר זול: ${money(p.usual.less.unit)}</div>` : ""}</div>
-    <div class="num">${money(p.unit_best)}<div class="muted" style="font-size:11px;font-weight:400">ליח׳ · <s>${money(ref.unit)}</s></div><button data-worthadd="${esc(k)}" style="display:block;margin-top:4px;padding:4px 10px;font-size:12px">➕ לרשימה</button></div></div>`;
+    <div class="num">${money(p.unit_best)}<div class="muted" style="font-size:11px;font-weight:400">ליח׳ · <s>${money(ref.unit)}</s></div><button data-worthadd="${esc(k)}" style="display:block;margin-top:4px;padding:4px 10px;font-size:12px">+ לרשימה</button></div></div>`;
 const worthList = (rows) => rows.slice(0, 5).map(worthRow).join("") + (rows.length > 5
   ? `<details><summary class="link" style="font-size:13px;padding:6px 0">עוד ${rows.length - 5}</summary>${rows.slice(5).map(worthRow).join("")}</details>` : "");
-const worthSec = (rows) => !rows.length || PROFILE ? "" : `<div class="st-sec worth"><div class="h">💡 שווה לקחת גם כאן <span class="muted">(${rows.length} מהמאגר)</span></div>${worthList(rows)}</div>`;
+const worthSec = (rows) => !rows.length || PROFILE ? "" : `<div class="st-sec worth"><div class="h">${I("bulb")} שווה לקחת גם כאן <span class="muted">(${rows.length} מהמאגר)</span></div>${worthList(rows)}</div>`;
 // the cart: one box under each store it sends her to
 const worthCache = {};
 async function fillWorth() {
@@ -1220,7 +1252,7 @@ async function fillWorth() {
     worthCache[key] ||= api("/api/store_prices", { ...area(), favorites: state.favorites, chain, store_id: +sid, items: codes.map((code) => ({ code, qty: 1 })), club: $("#useClub").checked }).catch(() => ({}));
     const rows = pickWorth(await worthCache[key]);
     const name = box.dataset.wname;
-    if (rows.length && box.isConnected) box.innerHTML = `<div class="wh">💡 כבר בדרך ל${esc(name)}? שווה לקחת גם (מהמאגר):</div>${worthList(rows)}`;
+    if (rows.length && box.isConnected) box.innerHTML = `<div class="wh">${I("bulb")} כבר בדרך ל${esc(name)}? שווה לקחת גם (מהמאגר):</div>${worthList(rows)}`;
   }
 }
 document.addEventListener("click", (e) => {
@@ -1336,7 +1368,7 @@ $("#view-home").addEventListener("click", (e) => {
   else if (a === "promos") { go("promos"); pmInit(); if (!isMobile()) document.body.classList.add("promos-open"); }
   else if (a === "last") { if (state.lastResult) go("results"); else { go("list"); toast("עוד לא חישבת סל – לחצי על ״חשבי את הסל הזול ביותר״"); } }
   else if (a === "store") openStore();
-  else if (a === "soon") toast("בקרוב 🙂");
+  else if (a === "soon") toast("בקרוב");
 });
 const isMobile = () => matchMedia("(max-width: 899px)").matches;
 const openSettings = (on) => document.body.classList.toggle("settings-open", on);
@@ -1409,10 +1441,10 @@ document.addEventListener("pointerdown", (e) => {
 });
 // ---------- the simple page (/ima): two screens, fruit & vegetables and the supermarket ----------
 state.screen = LS.get("gc-screen") || "veg";
-const SCREENS = { veg: ["🥬 פירות וירקות", "איזה פרי או ירק?"], shop: ["🛒 סופר", "הקלידי מוצר, מותג או ברקוד…"] };
+const SCREENS = { veg: [I("produce") + " פירות וירקות", "איזה פרי או ירק?"], shop: [I("cart") + " סופר", "הקלידי מוצר, מותג או ברקוד…"] };
 function imaSetup() {
   document.body.classList.add("ima"); document.title = PROFILE.title;
-  $("header h1").innerHTML = `🛒 ${esc(PROFILE.title)}<small>${esc(PROFILE.place)}</small>`;
+  $("header h1").innerHTML = `${I("cart")} ${esc(PROFILE.title)}<small>${esc(PROFILE.place)}</small>`;
   $("#view-list h2").outerHTML = `<div class="ima-tabs">${Object.entries(SCREENS).map(([k, [label]]) =>
     `<button data-screen="${k}">${label}</button>`).join("")}</div>`;
   if (!LS.get("gc-promos")) LS.set("gc-promos", JSON.stringify({ city: PROFILE.cities[0], chain: PROFILE.chains[0] }));
@@ -1876,7 +1908,7 @@ function scanCardHtml(code, r, price) {
   const meta = [r.brand, r.size].filter(Boolean).join(" · ");
   const deal = price?.deal;
   const priceHtml = !price ? "" : `<div class="pr">${money(price.shelf)} בחצי חינם</div>
-    ${deal ? `<div class="deals" style="margin-top:4px"><span class="deal">🏷️ ${esc(deal.price)}</span>${deal.until ? `<span class="deal sub">עד ${esc(deal.until.slice(0, 5))}</span>` : ""}</div>` : ""}`;
+    ${deal ? `<div class="deals" style="margin-top:4px"><span class="deal">${I("tag")} ${esc(deal.price)}</span>${deal.until ? `<span class="deal sub">עד ${esc(deal.until.slice(0, 5))}</span>` : ""}</div>` : ""}`;
   const note = existing ? (existing.active ? `כבר ברשימה ×${+existing.qty} – להגדיל?` : "נמצא במאגר – להעביר לרשימה?") : "";
   const q = scan.pending.qty;
   const main = existing?.active ? `עדכון ל-${q}` : "לרשימה";
@@ -1902,7 +1934,7 @@ async function scanCompare(code, pin) {
   box.innerHTML = `<div class="muted" style="font-size:12px">הכי זול באזור${rows.length > 3 ? ` (3 מתוך ${rows.length} רשתות)` : ""}</div>` +
     rows.slice(0, 3).map((x) => `<div class="r ${x.cost <= low + 0.005 ? "best" : ""}">
       <b>${money(x.cost)}</b><span>${esc(x.chain)}</span><span class="st grow">${esc(x.store || "")}</span>
-      ${x.deal ? `<span class="deal">🏷️ ${esc(x.deal.price)}</span>` : ""}</div>`).join("");
+      ${x.deal ? `<span class="deal">${I("tag")} ${esc(x.deal.price)}</span>` : ""}</div>`).join("");
 }
 $("#scanCard").addEventListener("click", (e) => {
   const b = e.target.closest("[data-sc]"); const p = scan.pending;
@@ -1986,11 +2018,11 @@ function renderItems() {
   const libShown = [...lib, ...now.filter((i) => state.added.has(state.items[i].pin || state.items[i].name))]
     .filter((i) => !libQ || (state.items[i].info?.name || state.items[i].name || "").includes(libQ));
   $("#items").innerHTML = `
-    <div class="group-h"><b>🛒 לקנייה הקרובה (${now.length})</b>
+    <div class="group-h"><b>${I("cart")} לקנייה הקרובה (${now.length})</b>
 </div>
-    ${now.length ? groupedHtml(now) + `<div style="text-align:center;margin:8px 0 4px"><button data-a="allToLib" class="link muted" style="font-size:13px">ניקוי הרשימה – הכול חוזר למאגר</button></div>` : `<div class="muted" style="padding:6px 2px">אין מוצרים לקנייה. הוסיפי מהמאגר עם ➕ או חפשי למעלה.</div>`}
+    ${now.length ? groupedHtml(now) + `<div style="text-align:center;margin:8px 0 4px"><button data-a="allToLib" class="link muted" style="font-size:13px">ניקוי הרשימה – הכול חוזר למאגר</button></div>` : `<div class="muted" style="padding:6px 2px">אין מוצרים לקנייה. הוסיפי מהמאגר עם + או חפשי למעלה.</div>`}
     ${PROFILE && now.length && state.screen !== "veg" ? imaTotalHtml(now) : ""}
-    <div class="group-h lib"><b>📦 המאגר שלי (${lib.length})</b>
+    <div class="group-h lib"><b>${I("box")} המאגר שלי (${lib.length})</b>
       <button data-a="toggleLib" class="link">${state.libOpen ? "הסתר" : "הצג"}</button></div>
     ${state.libOpen ? `${lib.length > 6 ? `<input type="search" data-libq placeholder="חיפוש במאגר…" value="${esc(libQ)}" style="margin-bottom:8px">` : ""}
       ${groupedHtml(libShown, libHtml) || `<div class="muted" style="padding:6px 2px">${lib.length ? "לא נמצא במאגר." : "מוצרים שתעבירי למאגר יישמרו כאן למעקב."}</div>`}` : ""}`;
@@ -2015,10 +2047,10 @@ function itemHtml(i) {
   const title = info.name || it.name || (it.pin ? "ברקוד " + it.pin : "");
   const key = it.pin || it.name;
   const size = it.pin ? (info.size || (info.name ? "" : "ברקוד " + it.pin))
-    : info.weighted ? (PROFILE ? "" : "לפי ק״ג · יושווה לפי שם") : "טקסט חופשי – לחצי 🔄 תחליפים לבחירת מוצר מדויק";
+    : info.weighted ? (PROFILE ? "" : "לפי ק״ג · יושווה לפי שם") : "טקסט חופשי – לחצי על ״תחליפים״ לבחירת מוצר מדויק";
   const active = it.active !== false;
   const w = it.pin && state.watch[it.pin];
-  const deal = w?.deal ? `<span class="dl">🏷️ ${dealLabel(w.deal)} · ב${esc(w.deal.chain)}${w.deal.until ? " · עד " + esc(w.deal.until.slice(0, 5)) : ""}</span>` : "";
+  const deal = w?.deal ? `<span class="dl">${I("tag")} ${dealLabel(w.deal)} · ב${esc(w.deal.chain)}${w.deal.until ? " · עד " + esc(w.deal.until.slice(0, 5)) : ""}</span>` : "";
   const open = state.open.has(key);
   if (!PROFILE && active) return compactHtml(i, it, { info, title, key, size, w, deal, open });
   return `<div class="item ${active ? "" : "in-lib"}" data-i="${i}">
@@ -2029,20 +2061,20 @@ function itemHtml(i) {
       <div class="grow">
         <div class="nm">${esc(title)}</div>
         ${size ? `<div class="sz">${esc(size)}</div>` : ""}
-        ${!PROFILE && w?.chains?.length === 1 ? `<span class="tag only">רק ב${esc(w.chains[0])}</span>` : ""}${deal}${it.alts?.length ? `<span class="tag alt">🔄 + ${it.alts.length} תחליפים</span>` : ""}
+        ${!PROFILE && w?.chains?.length === 1 ? `<span class="tag only">רק ב${esc(w.chains[0])}</span>` : ""}${deal}${it.alts?.length ? `<span class="tag alt">${I("swap")} + ${it.alts.length} תחליפים</span>` : ""}
         ${w && !PROFILE ? `<div class="sz pr-rng"><span dir="ltr">${range(w.min, w.max)}</span>${it.qty !== 1 ? " ליח׳" : ""}</div>` : ""}
         ${active && !PROFILE ? planTips(it) : ""}
         ${PROFILE && active && priceOf(it) != null ? `<div class="ima-price">${money(priceOf(it))}${info.weighted ? " לק״ג" : ""}${it.qty !== 1 && lineTotal(it) != null ? ` · סה״כ ${money(lineTotal(it))}` : ""}</div>` : ""}
       </div>
       <label class="cat-mini" title="שינוי קטגוריה">${(CATS.find(([k]) => k === catOf(it)) || CATS[CATS.length - 1])[1]}<small>▾</small>
         <select data-cat aria-label="שינוי קטגוריה">${CATS.map(([k, icon, label]) =>
-          `<option value="${k}" ${catOf(it) === k ? "selected" : ""}>${icon} ${label}</option>`).join("")}</select></label>
+          `<option value="${k}" ${catOf(it) === k ? "selected" : ""}>${label}</option>`).join("")}</select></label>
     </div>
     <div class="bot">
       ${active ? `<div class="qty"><button data-a="plus" aria-label="עוד אחד">+</button><span>${it.qty}</span><button data-a="minus" aria-label="אחד פחות">−</button></div>
                   ${PROFILE && (it.at || "shop") === "veg" ? `<select class="unit-sel" data-unit aria-label="יחידת מידה">${Object.entries(UNITS).map(([k, l]) =>
                     `<option value="${k}" ${unitOf(it) === k ? "selected" : ""}>${l}</option>`).join("")}</select>` : ""}`
-               : `<button data-a="toNow" class="primary" style="padding:7px 14px">➕ לקנייה</button>`}
+               : `<button data-a="toNow" class="primary" style="padding:7px 14px">+ לקנייה</button>`}
       <button data-a="more" class="more">פעולות ${open ? "▴" : "▾"}</button>
     </div>
     ${open ? drawerHtml(it, active) : ""}
@@ -2055,7 +2087,7 @@ function itemHtml(i) {
 function compactHtml(i, it, { title, size, w, deal, open }) {
   const meta = [size ? esc(size) : "", w ? `<b class="pr-rng" dir="ltr">${range(w.min, w.max)}</b>${it.qty !== 1 ? " ליח׳" : ""}` : ""].filter(Boolean).join(" · ");
   const chips = (it.opt ? `<span class="tag opt">לא חובה</span>` : "") + (w?.chains?.length === 1 ? `<span class="tag only">רק ב${esc(w.chains[0])}</span>` : "") + deal
-    + (it.alts?.length ? `<span class="tag alt">🔄 + ${it.alts.length} תחליפים</span>` : "");
+    + (it.alts?.length ? `<span class="tag alt">${I("swap")} + ${it.alts.length} תחליפים</span>` : "");
   return `<div class="item crow" data-i="${i}">
     <div class="top">
       ${thumb(it.pin, it.info?.weighted, "md", title)}
@@ -2077,15 +2109,15 @@ function compactHtml(i, it, { title, size, w, deal, open }) {
 function drawerHtml(it, active) {
   return `<div class="drawer">
       ${!PROFILE ? `<label class="cat-row">קטגוריה <select data-cat aria-label="שינוי קטגוריה">${CATS.map(([k, icon, label]) =>
-        `<option value="${k}" ${catOf(it) === k ? "selected" : ""}>${icon} ${label}</option>`).join("")}</select></label>` : ""}
+        `<option value="${k}" ${catOf(it) === k ? "selected" : ""}>${label}</option>`).join("")}</select></label>` : ""}
       ${!PROFILE && active ? `<label class="opt-row"><span class="grow">לא חובה<small>לא ישפיע על בחירת הסופרים. אם נמכר באחד מהם – ייכנס לעגלה. לקנייה הזו בלבד.</small></span>
         <input type="checkbox" class="sw" data-optsw ${it.opt ? "checked" : ""}></label>` : ""}
       ${it.pin ? `<div class="cmp-mini" data-cmpmini>${cmpMini(it)}</div>` : ""}
       <div class="acts">
-        ${it.pin ? `<button data-a="cmp"><b>📊</b>השוואת מחירים</button>` : ""}
-        <button data-a="alts"><b>🔄</b>תחליפים${it.alts?.length ? ` (${it.alts.length})` : ""}</button>
-        ${active ? `<button data-a="toLib"><b>📦</b>העבר למאגר</button>` : `<button data-a="toNow"><b>🛒</b>לקנייה</button>`}
-        <button data-a="del" class="danger"><b>🗑️</b>מחיקה</button>
+        ${it.pin ? `<button data-a="cmp"><b>${I("chart")}</b>השוואת מחירים</button>` : ""}
+        <button data-a="alts"><b>${I("swap")}</b>תחליפים${it.alts?.length ? ` (${it.alts.length})` : ""}</button>
+        ${active ? `<button data-a="toLib"><b>${I("box")}</b>העבר למאגר</button>` : `<button data-a="toNow"><b>${I("cart")}</b>לקנייה</button>`}
+        <button data-a="del" class="danger"><b>${I("trash")}</b>מחיקה</button>
       </div></div>`;
 }
 // "my products": a compact row with a small round + that moves it to the next shopping trip
@@ -2100,7 +2132,7 @@ function libHtml(i) {
       ${thumb(it.pin, info.weighted, "md", title)}
       <div class="grow"><div class="nm">${esc(title)}</div>${sub ? `<div class="sz">${sub}</div>` : ""}
         ${!PROFILE && w?.chains?.length === 1 ? `<span class="tag only">רק ב${esc(w.chains[0])}</span>` : ""}
-        ${w?.deal ? `<span class="dl">🏷️ ${dealLabel(w.deal)} · ב${esc(w.deal.chain)}</span>` : ""}</div>
+        ${w?.deal ? `<span class="dl">${I("tag")} ${dealLabel(w.deal)} · ב${esc(w.deal.chain)}</span>` : ""}</div>
       <button data-a="more" class="dots" aria-label="פעולות" title="פעולות">⋮</button>
       ${added ? `<button data-a="undoAdd" class="plus on" aria-label="בטל הוספה" title="נוסף לקנייה – לחצי לביטול">✓</button>`
               : `<button data-a="addNow" class="plus" aria-label="הוסף לקנייה" title="הוסף לקנייה">+</button>`}
@@ -2146,7 +2178,7 @@ function renderCompare(el, it) {
       <div class="num" style="width:20px">${i + 1}</div>
       <div class="what"><div class="a">${esc(r.chain)}${r.selected ? "" : ` <span class="muted" style="font-size:11px">(לא בין הרשתות שבחרת)</span>`}</div>
         <div class="b">${esc(r.store)}${r.address && r.address !== r.store && r.address !== "unknown" ? " · " + esc(r.address) : ""}</div>
-        ${r.deal ? `<span class="deal chip-1">🏷️ ${esc(r.deal.price)}${r.deal.until ? " · עד " + esc(r.deal.until.slice(0, 5)) : ""}</span>` : ""}</div>
+        ${r.deal ? `<span class="deal chip-1">${I("tag")} ${esc(r.deal.price)}${r.deal.until ? " · עד " + esc(r.deal.until.slice(0, 5)) : ""}</span>` : ""}</div>
       <div class="num">${r.deal ? `<span class="was">${money(r.shelf * it.qty)}</span>` : ""}${money(r.cost)}
         ${r.cost > low + 0.005 ? `<div class="muted" style="font-size:11px;font-weight:400">+${money(r.cost - low)}</div>` : `<div style="font-size:11px;color:var(--good)">הכי זול</div>`}</div></div>`).join("") +
     (!el._cmpAll && rows.length > 5 ? `<button data-a="cmpAll" class="link" style="margin-top:4px">הצג את כל ${rows.length} הרשתות</button>` : "");
@@ -2410,7 +2442,7 @@ document.addEventListener("click", (e) => {
 const favDismissed = () => { try { return JSON.parse(LS.get("gc-fav-dismissed") || "[]"); } catch { return []; } };
 async function runPlan() {
   document.body.classList.remove("promos-open");
-  if (!state.items.some((i) => i.active !== false)) { toast("אין מוצרים בקנייה הקרובה. הוסיפי מהמאגר עם ➕"); return; }
+  if (!state.items.some((i) => i.active !== false)) { toast("אין מוצרים בקנייה הקרובה. הוסיפי מהמאגר עם +"); return; }
   const marked = Object.keys(cart().got).length;
   if (marked && !confirm(`יש עגלה פתוחה עם ${marked} מוצרים מסומנים. לחשב מחדש? הסימונים יישמרו.`)) return;
   $("#planBtn").disabled = true; $("#planBtn").textContent = "מחשב…";
@@ -2486,8 +2518,8 @@ function planHtml(plan) {
         <div class="line">
           <input type="checkbox" class="got" data-cart="${esc(planKey(it))}" data-cost="${it.price}" ${cart().got[planKey(it)] ? "checked" : ""} aria-label="לקחתי">
           ${withQty(thumb(it.item_code, !it.item_code || it.item_code.length < 8, "sm", it.raw), it.qty)}
-          <div class="what"><div class="a">${esc(it.raw)}${it.optional ? ` <span class="tag opt">לא חובה</span>` : ""}${it.pin && it.item_code !== it.pin ? ` <span class="tag alt">🔄 תחליף</span>` : ""}</div>
-            ${it.deal ? `<span class="deal chip-1" title="${esc(it.deal.text)}">🏷️ ${esc(it.deal.price)}${it.deal.tags[1] ? " · " + esc(it.deal.tags[1]) : ""}${it.deal.until ? " · עד " + esc(it.deal.until.slice(0, 5)) : ""}</span>` : ""}
+          <div class="what"><div class="a">${esc(it.raw)}${it.optional ? ` <span class="tag opt">לא חובה</span>` : ""}${it.pin && it.item_code !== it.pin ? ` <span class="tag alt">${I("swap")} תחליף</span>` : ""}</div>
+            ${it.deal ? `<span class="deal chip-1" title="${esc(it.deal.text)}">${I("tag")} ${esc(it.deal.price)}${it.deal.tags[1] ? " · " + esc(it.deal.tags[1]) : ""}${it.deal.until ? " · עד " + esc(it.deal.until.slice(0, 5)) : ""}</span>` : ""}
             ${it.upsell?.chains?.includes(s.chain) ? buyMoreHtml(it) : ""}${movesHtml(it, plan, s.key)}</div>
           <div class="num">${it.deal ? `<span class="was">${money(it.regular)}</span>` : ""}${money(it.price)}${unitHtml(it.unit)}</div>
         </div>`)}
@@ -2516,17 +2548,17 @@ function missingHtml(plan) {
   const n = plan.missing.length, subs = (plan.missing_items || []).filter((x) => x.subs?.length).length;
   // 3 or more: one summary line that opens, so the cart itself stays on the screen
   const head = n >= 3
-    ? `<summary class="store-h"><span>⚠️ ${n} מוצרים לא נמכרים כאן${subs ? ` · ל-${subs} יש תחליף` : ""}</span><span class="link oos-open">הצג</span>${x}</summary>`
-    : `<div class="store-h"><span>⚠️ לא נמכר בסופרים של העגלה (${n})</span>${x}</div>`;
+    ? `<summary class="store-h"><span>${I("warn")} ${n} מוצרים לא נמכרים כאן${subs ? ` · ל-${subs} יש תחליף` : ""}</span><span class="link oos-open">הצג</span>${x}</summary>`
+    : `<div class="store-h"><span>${I("warn")} לא נמכר בסופרים של העגלה (${n})</span>${x}</div>`;
   return (n >= 3 ? `<details class="store out-of-stock top">` : `<div class="store out-of-stock top">`) + head + `
       ${(plan.missing_items || plan.missing.map((n) => ({ raw: n, qty: 1 }))).map((it) => `
         <div class="line">
           ${withQty(thumb(it.item_code, !it.item_code || it.item_code.length < 8, "sm", it.raw), it.qty)}
           <div class="what"><div class="a">${esc(it.raw)}</div>
             ${it.chain ? `<div class="b">${it.chains_n === 1 ? `<span class="tag only">נמכר רק ב${esc(it.chain)}</span>` : `הכי זול באזור: ב${esc(it.chain)}`}</div>` : ""}
-            ${it.subs?.length ? `<div class="oos-subs"><div class="tip-h">🔁 אפשר במקום:</div>${it.subs.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm", c.name)}
-              <div class="grow"><div>${esc(c.name)}</div><div class="muted" style="font-size:12px">${money(c.price)} · ${money(c.unit_price)} ל${esc(c.per)} · ${c.in_plan === false ? `<span class="star">⭐ </span>` : ""}${esc(c.chains.join(", "))}</div></div>
-              ${it.pin ? `<button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">🔁 להחליף</button>` : ""}</div>`).join("")}</div>` : ""}</div>
+            ${it.subs?.length ? `<div class="oos-subs"><div class="tip-h">${I("swap")} אפשר במקום:</div>${it.subs.map((c) => `<div class="cheap-row">${thumb(c.item_code, false, "sm", c.name)}
+              <div class="grow"><div>${esc(c.name)}</div><div class="muted" style="font-size:12px">${money(c.price)} · ${money(c.unit_price)} ל${esc(c.per)} · ${c.in_plan === false ? `<span class="star">★ </span>` : ""}${esc(c.chains.join(", "))}</div></div>
+              ${it.pin ? `<button data-addalt="${c.item_code}" data-for="${esc(it.pin)}" style="padding:5px 9px;font-size:12px;flex:none">${I("swap")} להחליף</button>` : ""}</div>`).join("")}</div>` : ""}</div>
           <div class="num">${it.price != null ? money(it.price) : ""}</div>
         </div>`).join("")}
     ` + (n >= 3 ? `</details>` : `</div>`) + optMissHtml(plan);
@@ -2553,7 +2585,7 @@ function renderCartBar() {
 function produceHtml(list) {
   if (!list?.length) return "";
   return `<div class="store produce-sec">
-    <div class="store-h"><span>🥬 פירות וירקות (${list.length})</span><span class="muted" style="font-size:12px;font-weight:400">בכל סופר שנוח</span></div>
+    <div class="store-h"><span>${I("produce")} פירות וירקות (${list.length})</span><span class="muted" style="font-size:12px;font-weight:400">בכל סופר שנוח</span></div>
     ${list.map((it) => `<div class="line">
       <input type="checkbox" class="got" data-cart="${esc(produceKey(it))}" data-cost="" ${cart().got[produceKey(it)] ? "checked" : ""} aria-label="לקחתי">
       ${withQty(thumb(it.item_code, !it.item_code || it.item_code.length < 8, "sm", it.raw), it.qty)}
@@ -2589,7 +2621,7 @@ function renderResult() {
     ${changed.length ? `<div class="whatif"><span>${esc(changed.join(" · "))}${diff != null ? ` · <b>${diff >= 0 ? "+" : "−"}${money(Math.abs(diff))}</b>` : ""}</span>
       <button class="link" data-whatif-undo>ביטול</button></div>` : ""}
     ${showFav ? `<div class="fav-alt">
-      <div>⭐ <b>ב${esc(fa.chain)} היית משלמת ${money(fa.saving)} פחות</b> <span class="muted">(על אותם מוצרים)</span></div>
+      <div><span class="star">★</span> <b>ב${esc(fa.chain)} היית משלמת ${money(fa.saving)} פחות</b> <span class="muted">(על אותם מוצרים)</span></div>
       ${fa.missing_items.length ? `<div class="muted">אבל אין שם: ${esc(fa.missing_items.join(", "))}</div>` : ""}
       <div class="fav-btns"><button data-fav="go">ללכת רק ל${esc(fa.chain)}</button><button data-fav="stay" class="ghost">להישאר ככה</button></div>
     </div>` : ""}
@@ -2630,10 +2662,10 @@ function tabHtml(tab, r) {
   if (tab === "matches") return r.matches.map((m) => { const [cls, txt] = BADGES[m.mode]; return `
     <div class="line">
       ${thumb(m.item_code, m.mode === "produce", "sm", m.raw)}
-      <div class="what"><div class="a">${esc(m.raw)}${m.qty !== 1 ? ` <span class="muted">×${m.qty}</span>` : ""} <span class="badge ${cls}">${txt}</span>${m.pinned ? " 📌" : ""}</div>
+      <div class="what"><div class="a">${esc(m.raw)}${m.qty !== 1 ? ` <span class="muted">×${m.qty}</span>` : ""} <span class="badge ${cls}">${txt}</span>${m.pinned ? " " + I("pin") : ""}</div>
         <div class="b">${m.mode === "alts" ? `${esc(m.label)} ועוד ${m.alts} תחליפים – הזול מביניהם בכל סופר`
           : m.mode === "barcode" ? esc(m.label) + " " + metaTags(m.brand, m.size)
-          : m.mode === "produce" ? "הזול ביותר לק״ג בכל סניף" : m.mode === "name" ? "מוצרים שונים בכל רשת – כדאי לבחור מוצר מדויק 🔄" : "לא נמצא באזור"}
+          : m.mode === "produce" ? "הזול ביותר לק״ג בכל סניף" : m.mode === "name" ? "מוצרים שונים בכל רשת – כדאי לבחור מוצר מדויק" : "לא נמצא באזור"}
           ${upsellTag(m.upsell)}</div></div>
       <div class="num">${m.min != null ? range(m.min, m.max) : ""}<div class="muted">${m.stores ? m.stores + " סניפים" : ""}</div></div>
     </div>`; }).join("");
@@ -2653,7 +2685,7 @@ async function toDataUrl(src) {
 }
 async function exportPage(mode = "airdrop") {
   const r = state.lastResult; if (!r) return;
-  const btn = $("#exportBtn"); btn.disabled = true; btn.innerHTML = "⏳<small>מכין…</small>";
+  const btn = $("#exportBtn"); btn.disabled = true; btn.innerHTML = I("clock") + "<small>מכין…</small>";
   try {
     const tabs = [r.split && ["split", "סל מפוצל"], ["single", "סופר אחד"], ["ranking", "דירוג סופרים"], ["matches", "התאמת מוצרים"]].filter(Boolean);
     const first = tabs.some(([k]) => k === state.tab) ? state.tab : tabs[0][0];
@@ -2688,7 +2720,7 @@ body { padding: 12px 12px 40px; }
 .line:has(.got:checked) { opacity: .45; } .line:has(.got:checked) .a { text-decoration: line-through; }
 .pane { display: none; }
 ${tabCss}
-</style></head><body><h2 style="margin:4px 0 10px">🛒 סל קניות <span class="muted" style="font-size:13px;font-weight:400">${esc(stamp)}</span></h2>
+</style></head><body><h2 style="margin:4px 0 10px">${I("cart")} סל קניות <span class="muted" style="font-size:13px;font-weight:400">${esc(stamp)}</span></h2>
 ${box.innerHTML}
 <script>try{const k=${JSON.stringify(key)},s=JSON.parse(localStorage.getItem(k)||"[]");
 document.querySelectorAll(".got").forEach(c=>{c.checked=s.includes(c.dataset.i);c.onchange=()=>localStorage.setItem(k,JSON.stringify([...document.querySelectorAll(".got:checked")].map(x=>x.dataset.i)))})}catch(e){}<\/script>
@@ -2704,7 +2736,7 @@ document.querySelectorAll(".got").forEach(c=>{c.checked=s.includes(c.dataset.i);
     a.href = URL.createObjectURL(file); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     toast("הקובץ ירד – שלחי אותו לאייפון (AirDrop / וואטסאפ לעצמך) ופתחי ב-Safari");
-  } finally { btn.disabled = false; btn.innerHTML = "📲<small>לאייפון</small>"; }
+  } finally { btn.disabled = false; btn.innerHTML = I("phone") + "<small>לאייפון</small>"; }
 }
 
 // ---------- promotions browser ----------
@@ -2883,10 +2915,10 @@ $("#pmList").onclick = (e) => {
 $("#promosToggle").onclick = () => { document.body.classList.toggle("promos-open"); pmInit(); };
 
 // ---------- init ----------
-if (window.ME) { $("#meRow").hidden = false; $("#meRow").innerHTML = `👤 ${esc(ME.name)} · <a href="/logout">יציאה</a>`; }
+if (window.ME) { $("#meRow").hidden = false; $("#meRow").innerHTML = `${I("user")} ${esc(ME.name)} · <a href="/logout">יציאה</a>`; }
 (async function init() {
   const cfg = await api("/api/config" + (PROFILE ? "?profile=" + PROFILE.key : ""));
-  CATS = cfg.cats; CAT_RULES = cfg.cat_rules;
+  CATS = cfg.cats.map(([k, , label]) => [k, I(k), label]); CAT_RULES = cfg.cat_rules;
   if (PROFILE) imaSetup();
   const saved = JSON.parse(LS.get("gc-settings") || "null");
   state.cities = saved?.cities?.length ? [...new Set([...cfg.cities, ...saved.cities])] : cfg.cities;
