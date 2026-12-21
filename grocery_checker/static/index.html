@@ -194,6 +194,11 @@
   .srch-now { margin-top: 2px; font-size: 12px; color: var(--muted); } .srch-now b { font-size: 18px; color: var(--ink); }
   .srch-best { display: inline-block; margin-inline-start: 6px; background: #e1f5ee; color: #085041; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; }
   .srch-deal { display: inline-block; margin-top: 4px; background: #faeeda; color: #633806; border-radius: 999px; padding: 1px 8px; font-size: 11px; }
+  button.srch-deal { border: 0; min-height: 28px; padding: 3px 10px; font-size: 12px; text-align: start; }
+  .srch-what { font-size: 12px; padding: 5px 0 3px; min-height: 0; } .srch-what svg { width: 14px; height: 14px; vertical-align: -3px; }
+  .srch-step { flex: none; display: flex; align-items: center; gap: 6px; } .srch-step b { min-width: 18px; text-align: center; font-size: 15px; }
+  .srch-more { background: #fdf8ef; padding: 4px 12px 8px; } .srch-more .srch-row { padding: 8px 0; } .srch-more .hd { font-size: 12px; color: var(--muted); padding: 6px 0; }
+  .srch-more .need { font-size: 13px; font-weight: 600; color: #854f0b; padding: 6px 0 2px; } .srch-more .need.ok { color: var(--good); }
   .srch-add { flex: none; width: 36px; height: 36px; min-height: 0; border-radius: 50%; border: 1px solid #085041; background: var(--card); color: #085041;
               font-size: 20px; padding: 0; line-height: 1; }
   .srch-add.on { background: #085041; color: #fff; font-size: 16px; }
@@ -441,6 +446,10 @@
   .st-sec > summary { cursor: pointer; list-style: none; } .st-sec > summary::-webkit-details-marker { display: none; }
   .st-sec .cat { padding: 6px 14px 2px; font-size: 12px; color: var(--muted); }
   .st-row { display: flex; gap: 10px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--line); }
+  .st-swipe { position: relative; overflow: hidden; border-top: 1px solid var(--line); background: #faeeda; }
+  .st-swipe::before { content: "לא הפעם"; position: absolute; inset-inline-start: 14px; top: 0; bottom: 0; display: flex; align-items: center; color: #633806; font-size: 14px; font-weight: 600; }
+  .st-swipe > .st-row { position: relative; border-top: 0; background: var(--card); touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: transform .18s; }
+  .st-swipe.drag > .st-row { transition: none; } .st-swipe .got { opacity: 1; } .st-swipe .got > * { opacity: .5; }
   .st-row .ck { width: 26px; height: 26px; flex: none; accent-color: var(--accent); }
   .st-row .nm { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
   .st-row .why { font-size: 12px; color: var(--bad); margin-top: 2px; }
@@ -1019,6 +1028,7 @@ async function pickStore(manual = false) {
     const b = e.target.closest("[data-pick]"); if (!b) return;
     const s = stores.find((x) => `${x.chain}:${x.store_id}` === b.dataset.pick);
     LS.set("gc-store", JSON.stringify({ chain: s.chain, store_id: s.store_id, chain_name: s.chain_name, name: s.name, address: s.address, at: Date.now() }));
+    if (cart().later?.length) saveCart({ ...cart(), later: [] });  // another trip: everything on the list is back
     st.pricesKey = ""; el.onclick = null; renderStore();
   };
 }
@@ -1048,7 +1058,7 @@ async function renderStore() {
   const key = `${s.chain}:${s.store_id}|${codes.join(",")}`;
   if (st.pricesKey !== key) {
     st.pricesKey = key; st.prices = {};
-    el.innerHTML = `<div class="st-head"><div class="grow"><b>${esc(s.chain_name)} ${esc(s.name)}</b></div></div><div class="card" style="margin-top:14px">בודקת מחירים בסניף…</div>`;
+    el.innerHTML = `<div class="st-head"><div class="grow"><b>${esc(s.chain_name)} ${esc(s.name)}</b></div></div><div class="card" style="margin-top:14px">בודק מחירים בסניף…</div>`;
     try { await storePrices(codes); }
     catch (e) {
       // no prices = don't sort anything (otherwise everything looks "not sold here"); offer to try again
@@ -1063,7 +1073,7 @@ async function renderStore() {
     if (st.pricesKey !== key) return;
   }
   const c = cart(), plan = planHere();
-  const here = [], skip = [];
+  const here = [], skip = [], later = [];  // later: swiped away for this trip, still on the list
   list.forEach((it) => {
     const k = itKey(it), p = it.pin ? st.prices[k] : null;
     const other = plan && it.pin && plan.at[k] && plan.at[k].key !== plan.key ? plan.at[k] : null;
@@ -1083,6 +1093,7 @@ async function renderStore() {
       if (there != null ? TOO_PRICEY(p.unit_best * p.qty, there) : p.pricey)
         why = there != null ? `יקר כאן בהרבה · ב${p.ref.chain} ${money(there)}` : `יקר כאן בהרבה · ב${p.area.chain} ${money(p.area.unit)} ליח׳`;
     }
+    if (c.later?.includes(k) && !c.got[k]) return later.push({ it, k, p, later: true });
     (why && !c.got[k] ? skip : here).push({ it, k, p, why, note, inPlan: plan && it.pin && plan.at[k]?.key === plan.key });
   });
   const extras = c.extra || [];
@@ -1094,7 +1105,8 @@ async function renderStore() {
       <div class="pr">${p?.cost != null ? money(p.cost) : "—"}${p?.deal ? `<span class="deal">🏷️ ${esc(p.deal.price)}</span>` : ""}${p?.per100 ? unitHtml(p.per100) : ""}</div></label>`;
   const byCat = (rows) => {
     const g = {}; rows.forEach((r) => (g[catOf(r.it)] ||= []).push(r));
-    return catOrder().filter(([k]) => g[k]).map(([k, icon, label]) => `<div class="cat">${icon} ${label}</div>` + g[k].map(row).join("")).join("");
+    return catOrder().filter(([k]) => g[k]).map(([k, icon, label]) => `<div class="cat">${icon} ${label}</div>` +
+      g[k].map((r) => `<div class="st-swipe" data-sw="${esc(r.k)}">${row(r)}</div>`).join("")).join("");
   };
   const tot = Object.values(c.got).reduce((a, x) => a + (x.cost || 0), 0);
   const est = here.reduce((a, r) => a + (r.p?.cost || 0), 0) + extras.reduce((a, x) => a + (c.got[x.k]?.cost || 0), 0);
@@ -1102,6 +1114,7 @@ async function renderStore() {
   el.innerHTML = `<div class="st-head"><span style="font-size:24px">🏪</span><div class="grow"><b>${esc(s.chain_name)} ${esc(s.name)}</b>
       <div class="muted">${esc(s.address || "")}</div></div><button class="link" data-st="change">החלפה</button></div>
     <div class="st-sec"><div class="h">🛒 לקנות כאן <span class="muted">(${here.length})</span></div>
+      ${here.length && !LS.get("gc-swiped") ? `<div class="cat">החלקה שמאלה מורידה מוצר מהקנייה הזו</div>` : ""}
       ${here.length ? byCat(here) : `<div class="st-row muted">אין מוצרים ברשימה. אפשר לסרוק מוצרים מהמדף.</div>`}</div>
     ${worthSec(pickWorth(st.prices))}
     ${extras.length ? `<div class="st-sec"><div class="h">${BARCODE} נוספו בסריקה <span class="muted">(${extras.length})</span></div>
@@ -1110,6 +1123,9 @@ async function renderStore() {
         <div class="pr">${c.got[x.k]?.cost != null ? money(c.got[x.k].cost) : "—"}</div></label>`).join("")}</div>` : ""}
     ${skip.length ? `<details class="st-sec"><summary>לא כאן <span class="muted">(${skip.length})</span> <span class="muted" style="margin-inline-start:auto;font-weight:400">›</span></summary>
       ${skip.map(row).join("")}</details>` : ""}
+    ${later.length ? `<details class="st-sec"><summary>לא הפעם <span class="muted">(${later.length}) · נשארים ברשימה</span> <span class="muted" style="margin-inline-start:auto;font-weight:400">›</span></summary>
+      ${later.map(({ it, k }) => `<div class="st-row">${withQty(thumb(it.pin || "", it.info?.weighted, "sm", it.info?.name || it.name), it.qty)}
+        <div class="grow nm" style="min-width:0">${esc(it.info?.name || it.name)}</div><button data-back="${esc(k)}" style="flex:none;padding:4px 12px;font-size:13px">החזרה</button></div>`).join("")}</details>` : ""}
     <button class="st-done" data-st="done">סיימתי קניות</button>
     <div class="st-bar"><div class="tot"><b>${money(tot)}</b><div>${n} מתוך ${all} בעגלה · צפי ${money(est)}</div></div>
       <button class="primary scan" data-st="scan">${BARCODE} סריקה</button></div>`;
@@ -1131,6 +1147,43 @@ $("#view-store").addEventListener("click", (e) => {
   else if (a === "scan") { scan.mode = "store"; startScanner(); }
   else if (a === "done") finishShopping();
   else if (a === "retry") renderStore();
+});
+// swipe a product to the left: not on this trip. It stays on the list, and comes back at the next store or after "סיימתי קניות"
+function notNow(k, on = true) {
+  const c = cart(); c.later = (c.later || []).filter((x) => x !== k);
+  if (on) { c.later.push(k); delete c.got[k]; }
+  saveCart(c); renderStore();
+}
+$("#view-store").addEventListener("click", (e) => { const b = e.target.closest("[data-back]"); if (b) notNow(b.dataset.back, false); });
+$("#view-store").addEventListener("pointerdown", (e) => {
+  const box = e.target.closest("[data-sw]"); if (!box || e.button) return;
+  const row = box.firstElementChild, x0 = e.clientX, y0 = e.clientY; let dx = 0, on = false;
+  const move = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    dx = Math.min(0, ev.clientX - x0);
+    if (!on && dx < -10 && -dx > Math.abs(ev.clientY - y0)) { on = true; box.classList.add("drag"); }
+    if (on) row.style.transform = `translateX(${dx}px)`;
+  };
+  const end = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    ["pointermove", "pointerup", "pointercancel"].forEach((t, i) => document.removeEventListener(t, i ? end : move));
+    if (!on) return;
+    box.classList.remove("drag");
+    // the finger lifting is not a tap on the checkbox
+    const stop = (c) => { c.preventDefault(); c.stopPropagation(); };
+    box.addEventListener("click", stop, true); setTimeout(() => box.removeEventListener("click", stop, true), 300);
+    if (ev.type !== "pointerup" || dx > -Math.min(110, box.offsetWidth * 0.3)) { row.style.transform = ""; return; }
+    row.style.transform = "translateX(-100%)"; LS.set("gc-swiped", "1");
+    const k = box.dataset.sw, got = cart().got[k], name = row.querySelector(".nm")?.textContent || "";
+    setTimeout(() => {
+      notNow(k);
+      toast(`ירד מהקנייה ונשאר ברשימה: ${name.length > 24 ? name.slice(0, 24) + "…" : name}`, ["ביטול", () => {
+        if (got) { const c = cart(); c.got[k] = got; saveCart(c); }
+        notNow(k, false);
+      }]);
+    }, 170);
+  };
+  document.addEventListener("pointermove", move); document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
 });
 // "כבר הולכת לשם": products from her library with a deal here, or cheapest in the area here
 const libCodes = () => [...new Set(state.items.filter((i) => i.active === false && i.pin).map(itKey))];
@@ -1568,9 +1621,23 @@ $("#acList").addEventListener("mousedown", (e) => {
 document.addEventListener("click", (e) => { if (!e.target.closest(".ac")) closeAc(); });
 
 // ---------- all results for a search: a page of its own, with filters ----------
-const srch = { q: "", rows: [], cat: "", sort: "unit", deal: false, chain: "" };
+const srch = { q: "", rows: [], cat: "", sort: "unit", deal: false, chain: "", more: null };  // more: the deal that is open
+// a search result that is already on the list for this trip (sold by weight: by name, it has no barcode)
+const onList = (r) => state.items.find((i) => i.active !== false && (r.item_code ? i.pin === r.item_code : !i.pin && i.name === r.name));
+const srchBtn = (r, at) => { const it = onList(r); return it
+  ? `<div class="srch-step"><button class="srch-add" data-sq="-1" ${at} aria-label="${it.qty > 1 ? "פחות" : "הסרה מהרשימה"}">−</button><b>${+(+it.qty).toFixed(2)}</b><button class="srch-add" data-sq="1" ${at} aria-label="עוד">+</button></div>`
+  : `<button class="srch-add" data-sq="1" ${at} aria-label="הוספה לרשימה">+</button>`; };
+function srchMore(r, d) {
+  const m = srch.more; if (!m || m.row !== r || m.price !== d.price || m.chain !== d.chain) return "";
+  if (!m.items) return `<div class="srch-more"><div class="hd">טוען את מוצרי המבצע…</div></div>`;
+  const n = [r, ...m.items].reduce((a, x) => a + (onList(x)?.qty || 0), 0), left = Math.ceil(n / d.qty) * d.qty - n;
+  return `<div class="srch-more"><div class="hd">${m.items.length ? `אפשר לשלב עם ${m.items.length === 1 ? "מוצר אחד" : `${m.items.length} מוצרים`} ב${esc(d.chain)}:` : "המבצע רק על המוצר הזה, אין עם מה לשלב."}</div>
+    ${m.items.map((x, j) => `<div class="srch-row">${thumb(x.item_code, false, "sm", x.name)}<div class="grow" style="min-width:0"><div class="t">${esc(x.name)}</div>
+      <div class="m">${money(x.unit_price)} כל אחד · רגיל ${money(x.min)}</div></div>${srchBtn(x, `data-sm="${j}"`)}</div>`).join("")}
+    ${n ? `<div class="need ${left ? "" : "ok"}">${left ? `עוד ${left} ומקבלים את המבצע` : "✓ המבצע הושלם"}</div>` : ""}</div>`;
+}
 async function openSearch(q) {
-  Object.assign(srch, { q, rows: [], cat: "", sort: "unit", deal: false, chain: "" });
+  Object.assign(srch, { q, rows: [], cat: "", sort: "unit", deal: false, chain: "", more: null });
   const el = $("#srch"); el.hidden = false; document.documentElement.classList.add("scanning");
   history.pushState({ srch: 1 }, "");
   renderSearch(true);
@@ -1585,7 +1652,7 @@ function closeSearch(fromHistory) {
 }
 window.addEventListener("popstate", () => closeSearch(true));
 function renderSearch(loading) {
-  const el = $("#srch"), inList = new Set(state.items.filter((i) => i.active !== false && i.pin).map((i) => i.pin));
+  const el = $("#srch");
   // one chain picked: only what it sells, at its own (cheapest branch) price
   const ch = srch.chain, regular = (r) => ch ? r.by_chain?.[ch] : r.min;
   // what it costs right now: a deal counts when it beats the regular price everywhere
@@ -1617,23 +1684,33 @@ function renderSearch(loading) {
       <label>מיון: <select id="srchSort"><option value="unit">הכי זול ל-100 גרם</option><option value="price">מחיר</option><option value="rel">רלוונטיות</option></select></label>
       <label><input type="checkbox" id="srchDeal" ${srch.deal ? "checked" : ""}> רק במבצע</label></div>
     <div class="srch-list">${rows.map((r) => {
-      const i = srch.rows.indexOf(r), have = r.item_code && inList.has(r.item_code), d = dealOf(r), u = unitOf(r);
+      const i = srch.rows.indexOf(r), d = dealOf(r), u = unitOf(r);
       const best = lowest != null && u?.per === per && u.value <= lowest + 0.004;
       return `<div class="srch-row">${thumb(r.item_code, r.weighted, "sm", r.name)}
         <div class="grow" style="min-width:0"><div class="t">${esc(r.name)}</div>
           <div class="srch-now"><b>${money(price(r))}</b>${d?.qty > 1 ? ` <span>כל אחד</span>` : r.weighted ? ` <span>לק״ג</span>` : ""}${u ? ` <span>· ${money(u.value)} ל${u.per === "יח׳" ? "" : "-"}${esc(u.per)}</span>` : ""}${best ? `<span class="srch-best">הכי זול ברשימה</span>` : ""}</div>
-          ${d ? `<span class="srch-deal">${d.qty > 1 ? esc(d.price) : "במבצע"}${d.club ? " · מועדון" : ""} · ${esc(d.chain)}${d.until ? ` · עד ${esc(d.until.slice(0, 5))}` : ""}</span>
-            <div class="m">מחיר רגיל: ${ch || r.min === r.max ? "" : "מ-"}${money(regular(r))}</div>`
+          ${d ? `<${d.qty > 1 ? `button data-sdeal="${i}" aria-expanded="${srch.more?.row === r}"` : "span"} class="srch-deal">${d.qty > 1 ? esc(d.price) : "במבצע"}${d.club ? " · מועדון" : ""} · ${esc(d.chain)}${d.until ? ` · עד ${esc(d.until.slice(0, 5))}` : ""}</${d.qty > 1 ? "button" : "span"}>
+            <div class="m">מחיר רגיל: ${ch || r.min === r.max ? "" : "מ-"}${money(regular(r))}</div>
+            ${d.qty > 1 ? `<button class="link srch-what" data-sdeal="${i}">מה עוד במבצע? ${NI(srch.more?.row === r ? '<path d="M6 15l6-6 6 6"/>' : '<path d="M6 9l6 6 6-6"/>')}</button>` : ""}`
             : `<div class="m">${where(r)}</div>`}</div>
-        <button class="srch-add ${have ? "on" : ""}" data-sadd="${i}" aria-label="הוספה לרשימה">${have ? "✓" : "+"}</button></div>`;
+        ${srchBtn(r, `data-sr="${i}"`)}</div>${d ? srchMore(r, d) : ""}`;
     }).join("") || `<div class="muted" style="padding:20px;text-align:center">אין תוצאות בסינון הזה</div>`}</div>`}`;
   if (!loading) $("#srchSort").value = srch.sort;
 }
 $("#srch").addEventListener("click", (e) => {
   if (e.target.closest("[data-sx]")) return closeSearch();
   const c = e.target.closest("[data-scat]"); if (c) { srch.cat = c.dataset.scat; return renderSearch(); }
-  const a = e.target.closest("[data-sadd]");
-  if (a && !a.classList.contains("on")) { addSuggestion(srch.rows[+a.dataset.sadd]); renderSearch(); }
+  const b = e.target.closest("[data-sdeal]"); if (b) return openDeal(srch.rows[+b.dataset.sdeal]);
+  const a = e.target.closest("[data-sq]"); if (!a) return;
+  const r = a.dataset.sm != null ? srch.more.items[+a.dataset.sm] : srch.rows[+a.dataset.sr], it = onList(r), n = (it?.qty || 0) + +a.dataset.sq;
+  if (!it) { const had = new Set(state.items); addSuggestion(r); const now = onList(r); if (now && !had.has(now)) srchAdded.add(now); }
+  else {
+    if (n > 0) it.qty = n;
+    else if (srchAdded.has(it)) state.items.splice(state.items.indexOf(it), 1);
+    else it.active = false;  // an old product: back to the library
+    renderItems(); saveListSoon();
+  }
+  renderSearch();
 });
 $("#srch").addEventListener("change", (e) => {
   if (e.target.id === "srchSort") srch.sort = e.target.value;
@@ -1641,6 +1718,15 @@ $("#srch").addEventListener("change", (e) => {
   if (e.target.id === "srchDeal") srch.deal = e.target.checked;
   renderSearch();
 });
+const srchAdded = new Set();  // new on the list since the page opened: "−" at 1 removes them completely
+async function openDeal(r) {
+  if (srch.more?.row === r) { srch.more = null; return renderSearch(); }
+  const d = srch.chain ? r.deals?.[srch.chain] : r.deal, m = srch.more = { row: r, price: d.price, chain: d.chain, items: null };
+  renderSearch();
+  try { m.items = await api("/api/deal_items", { ...area(), code: r.item_code, chain: d.chain, price: d.price }); }
+  catch (e) { toast(e.message); if (srch.more === m) srch.more = null; }
+  if (srch.more === m || !srch.more) renderSearch();
+}
 function addSuggestion(r) {
   if (!r.item_code) addItem({ name: r.name, qty: 1, pin: "", info: { name: r.name, size: r.size, weighted: true, price: r.min } });
   else addItem({ name: r.name, qty: 1, pin: r.item_code, info: r });

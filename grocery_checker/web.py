@@ -469,6 +469,8 @@ class Handler(BaseHTTPRequestHandler):
                                                  int(body.get("limit", 30)), bool(body.get("club", True)),
                                                  cities, chains, str(body.get("sort", "smart")), str(body.get("cat", "")),
                                                  bool(body.get("best", False)), [str(c) for c in body.get("mine") or []][:2000]))
+            elif self.path == "/api/deal_items":
+                self._json(service.deal_items(str(body.get("code", "")), str(body.get("chain", "")), str(body.get("price", "")), cities, chains))
             elif self.path == "/api/watch":
                 self._json(service.watch(body.get("codes") or [], cities, chains))
             elif self.path == "/api/products":

@@ -171,6 +171,41 @@ def _area_prices(db: DB, codes: list[str], stores: set) -> dict[str, dict]:
     return out
 
 
+def _own_names(db: DB, rows: list, prices: dict[str, dict], fits: Callable[[str], bool], local: dict[str, list[str]]) -> list:
+    """Codes the chains give themselves (sold by weight, or very short) can be a different product in each
+    chain: 7290000006376 is bulgur in one and mascarpone in another. Only the chains whose own name fits the
+    search count, under that name. Changes `prices` and `local` (code -> name to show); returns the rows left."""
+    own = [r["item_code"] for r in rows if r["item_code"] in prices and
+           (r["is_weighted"] or len(r["item_code"]) < 8 or r["item_code"].startswith("7290000000"))]
+    names: dict[str, dict[tuple, tuple]] = {}
+    for i in range(0, len(own), 500):
+        part = own[i:i + 500]
+        for x in db.conn.execute("SELECT item_code, chain, store_id, name, manufacturer FROM prices INDEXED BY prices_code "
+                                 f"WHERE item_code IN ({','.join('?' * len(part))})", part):
+            names.setdefault(x["item_code"], {})[(x["chain"], x["store_id"])] = (x["name"], x["manufacturer"])
+    catalog, brands = {r["item_code"]: r["name"] for r in rows}, {r["item_code"]: r["brand"] or "" for r in rows}
+    gone = set()
+    for code in own:
+        p, ok = prices[code], {}
+        for key, price in p["by_store"].items():
+            name, maker = names.get(code, {}).get(key, ("", ""))
+            if fits(" ".join(stem(w) for w in tokens(f"{maker or ''} {name}"))):
+                ok[key] = price
+                local.setdefault(code, []).append(name.strip().rstrip("."))
+        if not ok:
+            gone.add(code)
+        elif len(ok) < len(p["by_store"]):
+            by_chain: dict[str, float] = {}
+            for (chain, _), price in ok.items():
+                n = CHAINS[chain].NAME
+                by_chain[n] = min(by_chain.get(n, price), price)
+            prices[code] = {"min": min(ok.values()), "max": max(ok.values()), "stores": len(ok), "chains": set(by_chain),
+                            "by_chain": by_chain, "by_store": ok}
+        elif fits(" ".join(stem(w) for w in tokens(f"{brands[code]} {catalog[code]}"))):
+            local.pop(code, None)  # the same product everywhere: keep the catalog's fuller name
+    return [r for r in rows if r["item_code"] not in gone]
+
+
 def suggest(query: str, city_names: list[str], chains: list[str] | None, limit: int = 8,
             exact: bool = False) -> list[dict]:
     """Autocomplete / product search. A numeric query is treated as a barcode."""
@@ -229,6 +264,8 @@ def suggest(query: str, city_names: list[str], chains: list[str] | None, limit: 
         # a page limited to a couple of stores: most matches aren't sold there, so look further before cutting
         rows = rows[:max(80, limit * 2)] if ONLY_STORES.get() is None else rows[:3000]
     prices = _area_prices(db, [r["item_code"] for r in rows], set(info))
+    if not query.isdigit() and ONLY_STORES.get() is None:
+        rows = _own_names(db, rows, prices, lambda text: all(has(t, text) for t in toks), local)
     out: list[dict] = []
     shelves: dict[str, dict] = {}  # code -> branch -> regular price
     produce: dict[str, dict] = {}  # sold-by-weight items use chain-internal codes: merge them by name
@@ -297,6 +334,45 @@ def _best_area_deal(deals: dict, code: str, shelf: dict) -> dict | None:
             if best is None or u < best[0]:
                 best = (u, d, CHAINS[chain].NAME)
     return {**_deal_dict(best[1]), "chain": best[2], "unit": round(best[0], 2), "qty": best[1].min_qty} if best else None
+
+
+def deal_items(code: str, chain_name: str, price: str, city_names: list[str], chains: list[str] | None) -> list[dict]:
+    """The other products of a deal shown in the search ("2 ב-14" in one chain): they can be mixed to reach it."""
+    db, code = open_db(), code.lstrip("0")
+    products.ensure(db)
+    info = area_stores(db, open_cities(), city_names, chains)
+    stores = sorted(k for k in info if CHAINS[k[0]].NAME == chain_name)
+    if not stores or not code:
+        return []
+    chain, ids = stores[0][0], [k[1] for k in stores]
+    q, now = ",".join("?" * len(ids)), datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+    active = f"chain = ? AND store_id IN ({q}) AND (starts = '' OR starts <= ?) AND (ends = '' OR ends >= ?) AND NOT coalesce(club, 0)"
+    same = lambda r: not promos.unsure(r["description"]) and _deal_dict(promos.Deal.from_row(r))["price"] == price
+    # the same deal has the same number, name and terms in every branch
+    groups = {(r["store_id"], r["promo_id"]) for r in db.conn.execute(
+        f"SELECT * FROM promos INDEXED BY promos_item WHERE item_code = ? AND {active}", (code, chain, *ids, now, now)) if same(r)}
+    db.conn.execute("CREATE INDEX IF NOT EXISTS promos_store ON promos (chain, store_id)")
+    twins = {r[0] for r in db.conn.execute("SELECT short FROM code_alias WHERE chain = ?", (chain,))}
+    found: dict[str, tuple] = {}  # code -> (shelf price, deal), at the branch where it is cheapest
+    for sid, promo in groups:
+        for r in db.conn.execute(
+                "SELECT d.*, p.price AS shelf, p.name AS shelf_name FROM promos d INDEXED BY promos_store "
+                "JOIN prices p ON p.chain = d.chain AND p.store_id = d.store_id AND p.item_code = d.item_code "
+                "WHERE d.chain = ? AND d.store_id = ? AND d.promo_id = ?", (chain, sid, promo)):
+            c = r["item_code"]
+            if c == code or c in twins or not same(r) or (c in found and found[c][0] <= r["shelf"]):
+                continue
+            d = promos.Deal.from_row(r)
+            if d.plausible(r["shelf"]):
+                found[c] = (r["shelf"], d, r["shelf_name"])
+    base = products.info(db, list(found))
+    out = []
+    for c, (shelf, d, name) in found.items():
+        b = base.get(c) or {}
+        if promos.fits_size(d.description, b.get("base_qty"), b.get("base_kind")):
+            out.append({"item_code": c, "name": b.get("name") or products.clean_name(name, chain), "size": b.get("size") or "",
+                        "brand": b.get("brand") or "", "weighted": False, "min": shelf, "unit_price": round(d.unit_price(shelf), 2)})
+    return sorted(out, key=lambda x: (x["min"], x["name"]))[:60]
 
 
 def watch(codes: list[str], city_names: list[str], chains: list[str] | None) -> dict[str, dict]:
