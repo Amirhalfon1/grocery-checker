@@ -465,15 +465,18 @@
   .st-swipe { position: relative; overflow: hidden; border-top: 1px solid var(--line); background: #faeeda; }
   .st-swipe::before { content: "לא הפעם"; position: absolute; inset-inline-start: 14px; top: 0; bottom: 0; display: flex; align-items: center; color: #633806; font-size: 14px; font-weight: 600; }
   .st-swipe > .st-row { position: relative; border-top: 0; background: var(--card); touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: transform .18s; }
-  .st-swipe.drag > .st-row { transition: none; } .st-swipe .got { opacity: 1; } .st-swipe .got > * { opacity: .5; }
+  .st-swipe.drag > .st-row { transition: none; }
+  .st-swipe:not(.drag, .away)::before { visibility: hidden; }  /* only while it is being swiped */
   .st-row .ck { width: 26px; height: 26px; flex: none; accent-color: var(--accent); }
   .st-row .nm { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+  .st-row .oos { position: relative; display: block; width: max-content; min-height: 0; margin-top: 4px; padding: 0 7px; font-size: 11px; line-height: 18px; font-weight: 400; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; }
+  .st-row .oos::after { content: ""; position: absolute; inset: -9px -10px; }  /* small to look at, still easy to hit */
   .st-row .why { font-size: 12px; color: var(--bad); margin-top: 2px; }
   .st-row .nt { display: inline-block; font-size: 11px; margin-top: 3px; padding: 1px 8px; border-radius: 999px; background: #f1f3f5; color: var(--muted); }
   .st-row .nt .nw { white-space: nowrap; font-weight: 600; } .st-row .nt.g { background: #eaf3de; color: #27500a; } .st-row .nt.o { background: #faeeda; color: #633806; }
   .st-row .pr { margin-inline-start: auto; text-align: left; font-weight: 700; font-size: 15px; white-space: nowrap; }
   .st-row .pr .deal { display: block; width: max-content; margin-inline-start: auto; }
-  .st-row.got { opacity: .5; } .st-row.got .nm { text-decoration: line-through; }
+  .st-row.got > * { opacity: .5; } .st-row.got .nm { text-decoration: line-through; }
   .moves-no { font-size: 11px; color: #9aa3ad; margin-top: 2px; }
   .st-row .tag { font-size: 11px; color: var(--accent); }
   .st-bar { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px); z-index: 15; margin-top: 14px;
@@ -1077,7 +1080,7 @@ async function pickStore(manual = false) {
     const b = e.target.closest("[data-pick]"); if (!b) return;
     const s = stores.find((x) => `${x.chain}:${x.store_id}` === b.dataset.pick);
     LS.set("gc-store", JSON.stringify({ chain: s.chain, store_id: s.store_id, chain_name: s.chain_name, name: s.name, address: s.address, at: Date.now() }));
-    if (cart().later?.length) saveCart({ ...cart(), later: [] });  // another trip: everything on the list is back
+    if (cart().later?.length) saveCart({ ...cart(), later: [], out: [] });  // another trip: everything on the list is back
     st.pricesKey = ""; el.onclick = null; renderStore();
   };
 }
@@ -1150,13 +1153,16 @@ async function renderStore() {
       <input type="checkbox" class="ck" data-got="${esc(k)}" ${c.got[k] ? "checked" : ""}>
       ${withQty(thumb(it.pin || "", it.info?.weighted, "sm", it.info?.name || it.name), it.qty)}
       <div style="min-width:0"><div class="nm">${esc(it.info?.name || it.name)}</div>
-        ${inPlan ? `<div class="tag">${I("place")} לפי הסל</div>` : ""}${note || ""}${why ? `<div class="why">${esc(why)}</div>` : ""}</div>
+        ${inPlan ? `<div class="tag">${I("place")} לפי הסל</div>` : ""}${note || ""}${why ? `<div class="why">${esc(why)}</div>` : ""}${c.got[k] || why ? "" : `<button type="button" class="oos" data-oos="${esc(k)}">אין במלאי</button>`}</div>
       <div class="pr">${p?.cost != null ? money(p.cost) : "—"}${p?.deal ? `<span class="deal">${I("tag")} ${esc(p.deal.price)}</span>` : ""}${p?.per100 ? unitHtml(p.per100) : ""}</div></label>`;
   const byCat = (rows) => {
     const g = {}; rows.forEach((r) => (g[catOf(r.it)] ||= []).push(r));
     return catOrder().filter(([k]) => g[k]).map(([k, icon, label]) => `<div class="cat">${icon} ${label}</div>` +
       g[k].map((r) => `<div class="st-swipe" data-sw="${esc(r.k)}">${row(r)}</div>`).join("")).join("");
   };
+  const aside = (title, rows) => !rows.length ? "" : `<details class="st-sec"><summary>${title} <span class="muted">(${rows.length}) · נשארים ברשימה</span> <span class="muted" style="margin-inline-start:auto;font-weight:400">›</span></summary>
+      ${rows.map(({ it, k }) => `<div class="st-row">${withQty(thumb(it.pin || "", it.info?.weighted, "sm", it.info?.name || it.name), it.qty)}
+        <div class="grow nm" style="min-width:0">${esc(it.info?.name || it.name)}</div><button data-back="${esc(k)}" style="flex:none;padding:4px 12px;font-size:13px">החזרה</button></div>`).join("")}</details>`;
   const tot = Object.values(c.got).reduce((a, x) => a + (x.cost || 0), 0);
   const est = here.reduce((a, r) => a + (r.p?.cost || 0), 0) + extras.reduce((a, x) => a + (c.got[x.k]?.cost || 0), 0);
   const n = Object.keys(c.got).length, all = here.length + extras.length;
@@ -1172,9 +1178,7 @@ async function renderStore() {
         <div class="pr">${c.got[x.k]?.cost != null ? money(c.got[x.k].cost) : "—"}</div></label>`).join("")}</div>` : ""}
     ${skip.length ? `<details class="st-sec"><summary>לא כאן <span class="muted">(${skip.length})</span> <span class="muted" style="margin-inline-start:auto;font-weight:400">›</span></summary>
       ${skip.map(row).join("")}</details>` : ""}
-    ${later.length ? `<details class="st-sec"><summary>לא הפעם <span class="muted">(${later.length}) · נשארים ברשימה</span> <span class="muted" style="margin-inline-start:auto;font-weight:400">›</span></summary>
-      ${later.map(({ it, k }) => `<div class="st-row">${withQty(thumb(it.pin || "", it.info?.weighted, "sm", it.info?.name || it.name), it.qty)}
-        <div class="grow nm" style="min-width:0">${esc(it.info?.name || it.name)}</div><button data-back="${esc(k)}" style="flex:none;padding:4px 12px;font-size:13px">החזרה</button></div>`).join("")}</details>` : ""}
+    ${aside("אין במלאי", later.filter((x) => c.out?.includes(x.k)))}${aside("לא הפעם", later.filter((x) => !c.out?.includes(x.k)))}
     <button class="st-done" data-st="done">סיימתי קניות</button>
     <div class="st-bar"><div class="tot"><b>${money(tot)}</b><div>${n} מתוך ${all} בעגלה · צפי ${money(est)}</div></div>
       <button class="primary scan" data-st="scan">${BARCODE} סריקה</button></div>`;
@@ -1198,12 +1202,19 @@ $("#view-store").addEventListener("click", (e) => {
   else if (a === "retry") renderStore();
 });
 // swipe a product to the left: not on this trip. It stays on the list, and comes back at the next store or after "סיימתי קניות"
-function notNow(k, on = true) {
-  const c = cart(); c.later = (c.later || []).filter((x) => x !== k);
-  if (on) { c.later.push(k); delete c.got[k]; }
+// (out: the same, because the store ran out of it)
+function notNow(k, on = true, out = false) {
+  const c = cart(); c.later = (c.later || []).filter((x) => x !== k); c.out = (c.out || []).filter((x) => x !== k);
+  if (on) { c.later.push(k); if (out) c.out.push(k); delete c.got[k]; }
   saveCart(c); renderStore();
 }
 $("#view-store").addEventListener("click", (e) => { const b = e.target.closest("[data-back]"); if (b) notNow(b.dataset.back, false); });
+$("#view-store").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-oos]"); if (!b) return;
+  e.preventDefault(); const k = b.dataset.oos, name = b.closest(".st-row").querySelector(".nm").textContent;
+  notNow(k, true, true);
+  toast(`אין במלאי, נשאר ברשימה: ${name.length > 24 ? name.slice(0, 24) + "…" : name}`, ["ביטול", () => notNow(k, false)]);
+});
 $("#view-store").addEventListener("pointerdown", (e) => {
   const box = e.target.closest("[data-sw]"); if (!box || e.button) return;
   const row = box.firstElementChild, x0 = e.clientX, y0 = e.clientY; let dx = 0, on = false;
@@ -1222,7 +1233,7 @@ $("#view-store").addEventListener("pointerdown", (e) => {
     const stop = (c) => { c.preventDefault(); c.stopPropagation(); };
     box.addEventListener("click", stop, true); setTimeout(() => box.removeEventListener("click", stop, true), 300);
     if (ev.type !== "pointerup" || dx > -Math.min(110, box.offsetWidth * 0.3)) { row.style.transform = ""; return; }
-    row.style.transform = "translateX(-100%)"; LS.set("gc-swiped", "1");
+    box.classList.add("away"); row.style.transform = "translateX(-100%)"; LS.set("gc-swiped", "1");
     const k = box.dataset.sw, got = cart().got[k], name = row.querySelector(".nm")?.textContent || "";
     setTimeout(() => {
       notNow(k);
