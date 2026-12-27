@@ -17,11 +17,19 @@ from grocery_checker.net import fetch
 
 _lock = threading.Lock()
 _shufersal_slots = threading.Semaphore(2)  # the page loads many pictures at once: be gentle with the site
-SOURCES = "v7"  # bump when a source is added: cached misses are tried again once
+SOURCES = "v8"  # bump when a source is added: cached misses are tried again once
 
 
 def _rami_levy(code: str) -> bytes | None:
-    return fetch(f"https://img.rami-levy.co.il/product/{code}/small.jpg", timeout=10, retries=0)
+    # imported products: the barcode's leading zeros are dropped in the prices, but not always in the picture's address
+    for c in dict.fromkeys((code, code.zfill(12), code.zfill(13))):
+        try:
+            data = fetch(f"https://img.rami-levy.co.il/product/{c}/small.jpg", timeout=10, retries=0)
+        except Exception:  # not there
+            continue
+        if _is_image(data):
+            return data
+    return None
 
 
 def _super_pharm(code: str) -> bytes | None:
@@ -49,7 +57,27 @@ def _from_shops(code: str, width: int = 256) -> bytes | None:
         return None
     if where.startswith("v:"):
         return _victory_resized(where[2:], width)
-    return fetch(urllib.parse.quote(where, safe=":/?&=%,+"), timeout=10, retries=0) if width <= 256 else None
+    if width > 256:
+        if "/gs1-products/" not in where:
+            return None
+        where = where.replace("/medium/", "/large/")
+    return _slim(fetch(urllib.parse.quote(where, safe=":/?&=%,+"), timeout=10, retries=0))
+
+
+def _slim(data: bytes | None) -> bytes | None:
+    """Some official packshots are saved for print: a 20 KB picture with a 550 KB color profile, which the
+    screen doesn't need. Leaves out the profile and the editing notes; the picture itself is untouched."""
+    if not data or len(data) < 100_000 or data[:2] != b"\xff\xd8":
+        return data
+    out, i = bytearray(data[:2]), 2
+    while i + 4 <= len(data) and data[i] == 0xFF:
+        end = i + 2 + int.from_bytes(data[i + 2:i + 4], "big")
+        if data[i + 1] == 0xDA:  # from here on: the picture
+            return bytes(out + data[i:])
+        if data[i + 1] not in (0xE1, 0xE2, 0xED):
+            out += data[i:end]
+        i = end
+    return data
 
 
 def _victory_resized(path: str, width: int) -> bytes:

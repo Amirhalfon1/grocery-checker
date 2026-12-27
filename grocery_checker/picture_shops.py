@@ -9,6 +9,7 @@ Online's product pages listed in its sitemap. Run it once in a while, on the hom
 from __future__ import annotations
 
 import gzip
+import html
 import json
 import re
 import sqlite3
@@ -20,8 +21,11 @@ from pathlib import Path
 FILE = Path(__file__).with_name("pictures.json")
 WOO = ["goodpharm.co.il", "www.banamashkaot.co.il", "www.hahishook.com", "www.kolboyehuda.co.il",
        "www.neto.org.il", "www.alcohome.co.il", "rusfood.co.il",
-       "marketdavid.co.il"]
-SHOPIFY = ["www.petpoint.co.il", "www.teimim.com"]
+       "marketdavid.co.il", "www.vitamins4all.co.il", "www.sano.co.il"]
+SHOPIFY = ["www.petpoint.co.il", "www.teimim.com", "www.mashkaot.co.il"]
+# supermarkets that publish a list of their product pictures for search engines; most are the
+# manufacturers' official packshots, with the barcode in the address. Only shops whose robots.txt allows it.
+IMAGE_SITEMAPS = ["www.freshmarket.co.il", "www.superdosh.co.il", "www.tivtaam.co.il"]
 VICTORY = "https://www.victoryonline.co.il"
 VICTORY_CDN = "https://dlv1nnscfbvda.cloudfront.net/"
 
@@ -54,11 +58,25 @@ def _woo(host: str) -> dict[str, str]:
         body, headers = _get(f"https://{host}/wp-json/wc/store/v1/products?per_page=100&page={page}")
         pages = int(headers.get("X-WP-TotalPages") or 1)
         for p in json.loads(body):
-            img, code = (p.get("images") or [{}])[0], _code(p.get("sku"))
+            img = (p.get("images") or [{}])[0]
+            # some shops keep the barcode only in the picture's file name
+            in_name = re.match(r"(\d{12,13})(?!\d)", (img.get("src") or "").rsplit("/", 1)[-1])
+            code = _code(p.get("sku")) or (_code(in_name.group(1)) if in_name else "")
             if code and img.get("src"):
                 out[code] = img.get("thumbnail") or img["src"]
         page += 1
         time.sleep(0.5)
+    return out
+
+
+def _image_sitemap(host: str) -> dict[str, str]:
+    out = {}
+    for url in re.findall(r"<image:loc>(.*?)</image:loc>", _get(f"https://{host}/sitemap-image.xml")[0]):
+        url = html.unescape(url)
+        # "gs1-products/1522/large/<barcode>-…"; the "global" and "items" ones hold the site's own numbers
+        m = re.search(r"/gs1-products/\d+/[a-z]+/(\d{8,14})(?!\d)", url)
+        if m:
+            out[_code(m.group(1))] = url.replace("/large/", "/medium/")
     return out
 
 
@@ -146,7 +164,7 @@ def build(db_path: Path, log=print) -> None:
     known = {r[0] for r in db.execute("SELECT item_code FROM products")}
     old = json.loads(FILE.read_text(encoding="utf-8")) if FILE.exists() else {}
     found: dict[str, str] = {}
-    for fn, host in [(_woo, h) for h in WOO] + [(_shopify, h) for h in SHOPIFY]:
+    for fn, host in [(_woo, h) for h in WOO] + [(_shopify, h) for h in SHOPIFY] + [(_image_sitemap, h) for h in IMAGE_SITEMAPS]:
         try:
             got = {c: u for c, u in fn(host).items() if c in known}
             log(f"{host}: {len(got)}")
