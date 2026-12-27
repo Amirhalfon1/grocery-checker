@@ -2791,7 +2791,10 @@ function pmRenderFilters(cats) {
     CATS.filter(([k]) => cats[k]).map(([k, icon, label]) =>
       `<span class="chip ${pm.cat === k ? "on" : ""}" data-pc="${k}">${label} <span class="muted" style="font-size:11px">${cats[k]}</span></span>`).join("");
   if (!total) $("#pmCats").innerHTML = "";
-  $("#pmCats .chip.on")?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  // sideways only (scrollIntoView also moved the whole page back up to this row on "more deals")
+  const row = $("#pmCats"), on = $("#pmCats .chip.on");
+  if (on) { const r = row.getBoundingClientRect(), c = on.getBoundingClientRect();
+    if (c.left < r.left) row.scrollLeft -= r.left - c.left; else if (c.right > r.right) row.scrollLeft += c.right - r.right; }
 }
 // how many she has for this deal (its products can be mixed): "one more and you get the deal"
 function pmHint(it) {
