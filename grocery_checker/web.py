@@ -18,7 +18,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from grocery_checker import airdrop, categories, cloud_store, geo, images, service, sync, wording
+from grocery_checker import airdrop, categories, cloud_store, geo, images, service, shop, sync, wording
 from grocery_checker.chains import CHAINS, DEFAULT_CHAINS
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -470,7 +470,16 @@ class Handler(BaseHTTPRequestHandler):
                                                  cities, chains, str(body.get("sort", "smart")), str(body.get("cat", "")),
                                                  bool(body.get("best", False)), [str(c) for c in body.get("mine") or []][:2000]))
             elif self.path == "/api/deal_items":
-                self._json(service.deal_items(str(body.get("code", "")), str(body.get("chain", "")), str(body.get("price", "")), cities, chains))
+                self._json(service.deal_items(str(body.get("code", "")), str(body.get("chain", "")), str(body.get("price", "")), cities, chains,
+                                              int(body.get("store_id") or 0)))
+            elif self.path == "/api/shop_stores":
+                self._json(shop.stores(cities))
+            elif self.path == "/api/shop":
+                self._json(shop.browse(str(body.get("chain", "")), int(body.get("store_id", 0)), str(body.get("q", "")), str(body.get("cat", "")),
+                                       str(body.get("shelf", "")), bool(body.get("deal", False)), str(body.get("sort", "")),
+                                       max(0, int(body.get("offset", 0))), 40, bool(body.get("club", False))))
+            elif self.path == "/api/shelves":  # the kind of each product ("גבינות"), to find it in her library by kind
+                self._json([shop.place(str(n))[1] for n in (body.get("names") or [])[:3000]])
             elif self.path == "/api/watch":
                 self._json(service.watch(body.get("codes") or [], cities, chains))
             elif self.path == "/api/products":

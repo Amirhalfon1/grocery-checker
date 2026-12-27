@@ -202,6 +202,20 @@
   .srch-add { flex: none; width: 36px; height: 36px; min-height: 0; border-radius: 50%; border: 1px solid #085041; background: var(--card); color: #085041;
               font-size: 20px; padding: 0; line-height: 1; }
   .srch-add.on { background: #085041; color: #fff; font-size: 16px; }
+  #shop { display: flex; flex-direction: column; } #shop[hidden] { display: none; }
+  #shop .srch-top, #shop #shopBody { width: 100%; max-width: 720px; margin-inline: auto; box-sizing: border-box; }
+  #shop .srch-top { flex-wrap: wrap; } #shopBody { flex: 1; }
+  #shop .srch-top .grow { min-width: 0; } #shop .srch-top select { width: auto; max-width: 62vw; padding: 5px 8px; font-size: 13px; }
+  #shop .srch-opts label { display: flex; align-items: center; gap: 6px; white-space: nowrap; margin: 0; } #shop .srch-opts select { width: auto; }
+  #shopQ { flex: 1 1 100%; font-size: 16px; }
+  .shop-stores, .shop-cats { padding: 12px; display: grid; gap: 8px; } .shop-cats { grid-template-columns: 1fr 1fr; }
+  .shop-stores button, .shop-cats button { display: flex; align-items: center; gap: 10px; text-align: start; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .shop-stores b, .shop-cats b { display: block; font-size: 15px; font-weight: 600; } .shop-stores small, .shop-cats small { color: var(--muted); font-size: 12px; font-weight: 400; }
+  .shop-stores .ico, .shop-cats .ico { flex: none; color: var(--accent); width: 22px; height: 22px; } .shop-stores .go { width: 18px; height: 18px; color: var(--muted); }
+  .shop-bar { position: sticky; bottom: 0; padding: 10px 12px; background: var(--bg); width: 100%; max-width: 720px; margin-inline: auto; box-sizing: border-box; }
+  .shop-bar[hidden] { display: none; } .shop-bar button { width: 100%; }
+  .shop-more { display: block; width: calc(100% - 24px); margin: 10px 12px; }
+  .lib-t { display: inline-block; background: #e1f5ee; color: #085041; border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 600; margin-inline-end: 4px; }
   .opt { display: flex; gap: 10px; align-items: center; padding: 8px 10px; cursor: pointer; border-bottom: 1px solid #f2f3f5; }
   .opt:last-child { border-bottom: 0; }
   .opt.active, .opt:hover { background: var(--accent-soft); }
@@ -620,6 +634,7 @@
   <button class="nv" id="navR"></button>
 </nav>
 <div class="srch" id="srch" hidden></div>
+<div class="srch" id="shop" hidden><div class="srch-top" id="shopTop"></div><div id="shopBody"></div><div class="shop-bar" id="shopBar" hidden></div></div>
 <div class="toast" id="toast"></div>
 <div class="zoom" id="zoom" hidden></div>
 <div class="undo" id="undo" hidden><span id="undoMsg"></span><button id="undoBtn">ביטול</button></div>
@@ -714,7 +729,7 @@ const KIND_ICONS = {
   bag: '<path d="M5 8h14l1 13H4zM8.5 8V7a3.5 3.5 0 0 1 7 0v1"/>',
 };
 // the app's icons: one line style everywhere, in the size and colour of the text around them
-const CAT_ICON = { bread: "loaf", dairy: "milk", meat: "chicken", dry: "pasta", canned: "can", snacks: "cookie", drinks: "drink", alcohol: "wine", cleaning: "spray", other: "bag" };
+const CAT_ICON = { bread: "loaf", dairy: "milk", meat: "chicken", dry: "pasta", canned: "can", snacks: "cookie", drinks: "drink", alcohol: "wine", cleaning: "spray", other: "bag", pets: "pet" };
 const UI_ICONS = {
   loaf: '<path d="M3 14.5C3 9.5 7 7 12 7s9 2.5 9 7.5V18H3zM8 8.5l1.5 4M12.5 7.5l1.5 4M17 9l1 3"/>',
   produce: '<path d="M12 8c-2-2-7-1.5-7 4.5C5 17 8 21 10 21c1 0 1.3-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8.5C19 6.5 14 6 12 8zM12 8c0-2.5 1-4 3.5-5"/>',
@@ -723,6 +738,7 @@ const UI_ICONS = {
   cart: '<path d="M3 4h2l2.4 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
   store: '<path d="M4 9l1.5-5h13L20 9M4 9h16v11H4zM9 20v-6h6v6"/>',
+  shelves: '<path d="M4 3v18M20 3v18M4 10h16M4 18h16M7.5 10V6h3.5v4M13.5 10V7.5h3V10M8 18v-4.5h3V18M14 18v-3.5h2.5V18"/>',
   receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
   swap: '<path d="M4 9h15l-4-4M20 15H5l4 4"/>',
   box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>',
@@ -972,6 +988,7 @@ function renderHome() {
       <button class="tile" data-home="last"><span class="ic">${I("cart")}</span><b>עגלה</b><span>${lpText}</span></button>
       <button class="tile" data-home="promos"><span class="ic">${I("tag")}</span><b>מבצעים</b><span>${deals ? `<span class="hot">${deals} מוצרים שלך במבצע</span>` : "מבצעים בסניפים באזור"}</span></button>
       <button class="tile" data-home="store"><span class="ic">${I("store")}</span><b>אני בסופר</b><span>${storeTileText()}</span></button>
+      <button class="tile wide" data-home="shop"><span class="ic">${I("shelves")}</span><div><b>להיכנס לסופר</b><br><span>כל המוצרים בכל סניף, לפי קטגוריות</span></div></button>
       <button class="tile wide" data-home="soon"><span class="soon">בקרוב</span><span class="ic">${I("receipt")}</span><div><b>האם אני קונה בזול?</b><br><span>להעלות קבלה ולהשוות</span></div></button>
     </div>`;
 }
@@ -1364,6 +1381,7 @@ $("#view-home").addEventListener("click", (e) => {
   const a = e.target.closest("[data-home]")?.dataset.home; if (!a) return;
   if (a === "scan") { if (PROFILE) imaScreen("shop"); scan.mode = ""; startScanner(); }
   else if (a === "list") go("list");
+  else if (a === "shop" && !PROFILE) openShop();
   else if (a === "veg" || a === "shop") { imaScreen(a); go("list"); }
   else if (a === "promos") { go("promos"); pmInit(); if (!isMobile()) document.body.classList.add("promos-open"); }
   else if (a === "last") { if (state.lastResult) go("results"); else { go("list"); toast("עוד לא חישבת סל – לחצי על ״חשבי את הסל הזול ביותר״"); } }
@@ -1611,13 +1629,45 @@ async function fetchSuggest(q, limit = 8, exact = false, screen = state.screen) 
 
 // main search box with autocomplete
 let acResults = [], acActive = -1, acTimer = null, acSeq = 0;
+// her library first: products she bought before, by a word in the name or by kind ("גבינה" finds "גאודה" too)
+const stemHe = (t) => t.length >= 5 && /(ות|ים)$/.test(t) ? t.slice(0, -2) : t.length >= 4 && t.endsWith("ה") ? t.slice(0, -1) : t;
+const wordsHe = (s) => (s || "").toLowerCase().replace(/["'`״׳]/g, "").split(/[^\p{L}\p{N}%.]+/u).filter(Boolean).map(stemHe);
+const libName = (it) => it.info?.name || it.name || "";
+const libKind = new Map();  // name -> kind, asked once
+async function libKinds() {
+  const names = [...new Set(state.items.map(libName))].filter((n) => n && !libKind.has(n));
+  if (!names.length) return;
+  const got = await api("/api/shelves", { names }).catch(() => null);
+  if (got) names.forEach((n, i) => libKind.set(n, wordsHe(got[i])));
+}
+function libMatches(q) {
+  const ws = wordsHe(q); if (!ws.length) return [];
+  return state.items.filter((it) => {
+    if (it.active !== false || (PROFILE && (it.at || "shop") !== state.screen)) return false;
+    const name = " " + wordsHe(`${libName(it)} ${it.info?.brand || ""}`).join(" ");
+    return ws.every((w) => name.includes(w.length > 3 ? w : " " + w)) || (ws.length === 1 && (libKind.get(libName(it)) || []).includes(ws[0]));
+  }).map((it) => ({ lib: it }));
+}
+function libAdd(it) {
+  it.active = true; state.items.splice(state.items.indexOf(it), 1); state.items.unshift(it);
+  renderItems(); saveListSoon(); toast(`נוסף לקנייה: ${libName(it)}`);
+}
+const acPick = (x) => x.lib ? libAdd(x.lib) : addSuggestion(x);
+function libOptHtml(it, i) {
+  const f = it.info || {};
+  return `<div class="opt" data-i="${i}">${thumb(it.pin, f.weighted, "", libName(it))}
+    <div class="grow"><div class="t">${esc(libName(it))}</div><div class="m"><span class="lib-t">מהמאגר</span>${metaTags(f.brand, f.size)}</div></div>
+    ${f.min != null ? `<div class="p">${range(f.min, f.max ?? f.min)}</div>` : ""}</div>`;
+}
+$("#q").addEventListener("focus", libKinds);
 function closeAc() { $("#acList").hidden = true; acActive = -1; }
 function renderAc() {
   const list = $("#acList");
+  const nLib = acResults.filter((x) => x.lib).length, rest = acResults.length - nLib;
   if (!acResults.length) { list.innerHTML = `<div class="opt muted">לא נמצא באזור. Enter יוסיף כטקסט חופשי.</div>`; list.hidden = false; return; }
-  const shown = PROFILE ? acResults : acResults.slice(0, 5);
-  list.innerHTML = shown.map(optHtml).join("") + (!PROFILE && acResults.length > 5
-    ? `<div class="ac-more" data-acmore>כל ${acResults.length > 40 ? "40+" : acResults.length} התוצאות ל״${esc($("#q").value.trim())}״ ›</div>` : "");
+  const shown = PROFILE ? acResults : acResults.slice(0, nLib + 5);
+  list.innerHTML = shown.map((x, i) => x.lib ? libOptHtml(x.lib, i) : optHtml(x, i)).join("") + (!PROFILE && rest > 5
+    ? `<div class="ac-more" data-acmore>כל ${rest > 40 ? "40+" : rest} התוצאות ל״${esc($("#q").value.trim())}״ ›</div>` : "");
   list.hidden = false;
   list.querySelectorAll(".opt").forEach((el) => el.classList.toggle("active", +el.dataset.i === acActive));
 }
@@ -1626,8 +1676,11 @@ $("#q").addEventListener("input", () => {
   const q = $("#q").value.trim();
   if (q.length < 2) { closeAc(); return; }
   acTimer = setTimeout(async () => {
-    const seq = ++acSeq;
-    try { const r = await fetchSuggest(q, PROFILE ? 40 : 41); if (seq !== acSeq) return; acResults = r; acActive = -1; renderAc(); }
+    const seq = ++acSeq; let lib = libMatches(q);
+    if (lib.length) { acResults = lib; acActive = -1; renderAc(); }  // at once, before the search answers
+    try { const [r] = await Promise.all([fetchSuggest(q, PROFILE ? 40 : 41), libKinds()]); if (seq !== acSeq) return;
+      lib = libMatches(q); const mine = new Set(lib.map((x) => x.lib.pin).filter(Boolean));
+      acResults = [...lib, ...r.filter((x) => !mine.has(x.item_code))]; acActive = -1; renderAc(); }
     catch (e) { toast(e.message); }
   }, 180);
 });
@@ -1639,7 +1692,7 @@ $("#q").addEventListener("keydown", async (e) => {
   } else if (e.key === "Enter") {
     e.preventDefault();
     const q = $("#q").value.trim();
-    if (acActive >= 0 && acResults[acActive]) addSuggestion(acResults[acActive]);
+    if (acActive >= 0 && acResults[acActive]) acPick(acResults[acActive]);
     else if (/^\d{6,}$/.test(q)) addBarcode(q);
     else if (q) { addItem({ name: q, qty: 1, pin: "", info: null }); }
     $("#q").value = ""; closeAc();
@@ -1648,7 +1701,7 @@ $("#q").addEventListener("keydown", async (e) => {
 $("#acList").addEventListener("mousedown", (e) => {
   if (e.target.closest("[data-acmore]")) { e.preventDefault(); const q = $("#q").value.trim(); closeAc(); openSearch(q); return; }
   const el = e.target.closest(".opt[data-i]"); if (!el) return;
-  e.preventDefault(); addSuggestion(acResults[+el.dataset.i]); $("#q").value = ""; closeAc();
+  e.preventDefault(); acPick(acResults[+el.dataset.i]); $("#q").value = ""; closeAc();
 });
 document.addEventListener("click", (e) => { if (!e.target.closest(".ac")) closeAc(); });
 
@@ -1682,7 +1735,7 @@ function closeSearch(fromHistory) {
   $("#srch").hidden = true; document.documentElement.classList.remove("scanning");
   if (!fromHistory && history.state?.srch) history.back();
 }
-window.addEventListener("popstate", () => closeSearch(true));
+window.addEventListener("popstate", () => { closeSearch(true); if (!$("#shop").hidden) shopTo(history.state?.shop || 0); });
 function renderSearch(loading) {
   const el = $("#srch");
   // one chain picked: only what it sells, at its own (cheapest branch) price
@@ -2738,6 +2791,183 @@ document.querySelectorAll(".got").forEach(c=>{c.checked=s.includes(c.dataset.i);
     toast("הקובץ ירד – שלחי אותו לאייפון (AirDrop / וואטסאפ לעצמך) ופתחי ב-Safari");
   } finally { btn.disabled = false; btn.innerHTML = I("phone") + "<small>לאייפון</small>"; }
 }
+
+// ---------- "להיכנס לסופר": everything a branch sells, by category or free search ----------
+// level: 1 = choose a store, 2 = its categories, 3 = products; each one is a step for the phone's "back"
+const shop = { level: 0, stores: [], s: null, q: "", cat: "", shelf: "", deal: false, sort: "", rows: [], total: 0, seq: 0, info: null, new: new Set() };
+const shopLast = () => { try { return JSON.parse(LS.get("gc-shop") || "{}"); } catch { return {}; } };
+const SHOP_FIRST = ["rami_levy", "osher_ad", "hazi_hinam", "victory", "shufersal", "carrefour", "yohananof", "super_sapir"];  // the big ones on top
+const shopKey = (s) => `${s.chain}:${s.store_id}`;
+async function openShop() {
+  Object.assign(shop, { level: 1, s: null, q: "", cat: "", shelf: "", deal: false, new: new Set() });
+  $("#shop").hidden = false; document.documentElement.classList.add("scanning");
+  history.pushState({ shop: 1 }, ""); renderShopTop();
+  $("#shopBody").innerHTML = `<div class="muted" style="padding:20px;text-align:center">טוען…</div>`;
+  try { shop.stores = await api("/api/shop_stores", area()); } catch (e) { toast(e.message); shop.stores = []; }
+  if (shop.level === 1) renderShop();
+}
+function shopTo(level) {  // the browser's "back" got here
+  if (!level) { shop.level = 0; $("#shop").hidden = true; document.documentElement.classList.remove("scanning"); return; }
+  if (level === shop.level) return;
+  shop.level = level; shop.seq++;
+  if (level < 3) Object.assign(shop, { q: "", cat: "", shelf: "", deal: false });
+  if (level < 2) shop.s = null;
+  renderShopTop(); renderShop(); $("#shop").scrollTop = 0;
+  if (level === 2 && !shop.info) shopEnter(shop.s);
+}
+const shopUp = (level) => { if (shop.level < level) { shop.level = level; history.pushState({ shop: level }, ""); } };
+// one row per chain, opening the branch she uses: the last one she looked at, where she shops now, or the biggest
+function shopChains() {
+  const by = {}, last = shopLast(), here = curStore();
+  shop.stores.forEach((s) => (by[s.chain] ||= []).push(s));
+  const usual = (list) => list.find((s) => s.store_id === last[s.chain]) || list.find((s) => here && shopKey(s) === shopKey(here))
+    || list.reduce((a, b) => b.n > a.n ? b : a);
+  const rank = (c) => { const f = state.favorites.indexOf(c); const m = SHOP_FIRST.indexOf(c);
+    return f >= 0 ? f : !state.selectedChains.includes(c) ? 99 : m >= 0 ? 20 + m : 50; };
+  return Object.entries(by).map(([c, list]) => ({ s: usual(list), n: list.length, r: rank(c) })).sort((a, b) => a.r - b.r || b.s.n - a.s.n);
+}
+function renderShopTop() {
+  const back = `<button class="srch-back" data-shback aria-label="חזרה">${NI('<path d="M9 6l6 6-6 6"/>')}</button>`, s = shop.s;
+  if (!s) { $("#shopTop").innerHTML = `${back}<div class="grow"><b>להיכנס לסופר</b></div>`; return; }
+  const same = shop.stores.filter((x) => x.chain === s.chain);
+  $("#shopTop").innerHTML = `${back}<div class="grow"><b>${esc(s.chain_name)}</b></div>
+    ${same.length > 1 ? `<select id="shopBranch" aria-label="סניף">${same.map((x) => `<option value="${x.store_id}" ${x === s ? "selected" : ""}>${esc(x.name)} (${x.n.toLocaleString()})</option>`).join("")}</select>`
+      : `<span class="muted">${esc(s.name)}</span>`}
+    <input type="search" id="shopQ" placeholder="מה לחפש ב${esc(s.chain_name)}?" autocomplete="off" enterkeyhint="search" value="${esc(shop.q)}">`;
+}
+async function shopEnter(s) {
+  shop.s = s; shop.info = null; LS.set("gc-shop", JSON.stringify({ ...shopLast(), [s.chain]: s.store_id }));
+  shopUp(2); renderShopTop(); renderShop(); $("#shop").scrollTop = 0;
+  const seq = ++shop.seq;
+  const r = await api("/api/shop", { ...area(), chain: s.chain, store_id: s.store_id, club: $("#useClub").checked }).catch((e) => { toast(e.message); return null; });
+  if (r && shop.s === s) { shop.info = r; if (seq === shop.seq && shop.level === 2) renderShop(); }
+}
+async function shopLoad(more = false) {
+  if (!more) { shop.rows = []; srch.more = null; shopUp(3); renderShop(true); }
+  const seq = ++shop.seq, s = shop.s;
+  const r = await api("/api/shop", { ...area(), chain: s.chain, store_id: s.store_id, club: $("#useClub").checked, q: shop.q, cat: shop.cat, shelf: shop.shelf,
+    deal: shop.deal, sort: shop.sort, offset: shop.rows.length }).catch((e) => { toast(e.message); return null; });
+  if (!r || seq !== shop.seq) return;
+  const from = shop.rows.length;
+  shop.rows.push(...r.items); shop.total = r.total; shop.res = r;
+  if (!more) return renderShop();
+  $("#shopRows").insertAdjacentHTML("beforeend", r.items.map((x, i) => shopRow(x, from + i)).join(""));
+  $("#shopMore").hidden = shop.rows.length >= shop.total;
+  shopWatch.disconnect(); shopWatch.observe($("#shopMore"));  // look again: the end may still be in view
+}
+function shopRow(r, i) {
+  const d = r.deal, u = r.unit;
+  return `<div data-shi="${i}"><div class="srch-row">${thumb(r.item_code, r.weighted, "sm", r.name)}
+    <div class="grow" style="min-width:0"><div class="t">${esc(r.name)}</div>
+      <div class="srch-now"><b>${money(d ? d.unit : r.min)}</b>${d?.qty > 1 ? ` <span>כל אחד</span>` : r.weighted ? ` <span>לק״ג</span>` : ""}${u ? ` <span>· ${money(u.value)} ל${u.per === "יח׳" ? "" : "-"}${esc(u.per)}</span>` : ""}</div>
+      ${d ? `<span class="srch-deal">${d.qty > 1 ? esc(d.price) : "במבצע"}${d.club ? " · מועדון" : ""}${d.until ? ` · עד ${esc(d.until.slice(0, 5))}` : ""}</span>
+        <div class="m">מחיר רגיל: ${money(r.min)}</div>
+        ${d.qty > 1 && r.item_code ? `<button class="link srch-what" data-shdeal>מה עוד במבצע? ${NI(srch.more?.row === r ? '<path d="M6 15l6-6 6 6"/>' : '<path d="M6 9l6 6 6-6"/>')}</button>` : ""}` : ""}</div>
+    ${srchBtn(r, "data-sha")}</div>${d ? srchMore(r, d) : ""}</div>`;
+}
+const shopRedraw = (i) => { const el = document.querySelector(`#shopRows [data-shi="${i}"]`); if (el) el.outerHTML = shopRow(shop.rows[i], i); };
+function renderShop(loading) {
+  const el = $("#shopBody"), n = [...shop.new].filter((i) => i.active !== false && state.items.includes(i)).length;
+  $("#shopBar").hidden = !n;
+  $("#shopBar").innerHTML = n ? `<button class="primary" data-shlist>${n === 1 ? "מוצר אחד נוסף" : `${n} מוצרים נוספו`} · לרשימה</button>` : "";
+  if (shop.level === 1) {
+    const rows = shopChains();
+    el.innerHTML = `<div class="shop-stores">${rows.map(({ s, n }) => `<button data-shs="${shopKey(s)}">${I("store")}<span class="grow"><b>${esc(s.chain_name)}</b>
+      <small>${esc(s.name)} · ${s.n.toLocaleString()} מוצרים${n > 1 ? ` · ${n} סניפים` : ""}</small></span><span class="go">${NI('<path d="M15 6l-6 6 6 6"/>')}</span></button>`).join("")
+      || `<div class="muted" style="text-align:center">אין סניפים עם מחירים בערים שנבחרו</div>`}</div>`;
+    return;
+  }
+  if (shop.level === 2) {
+    const r = shop.info;
+    el.innerHTML = !r ? `<div class="muted" style="padding:20px;text-align:center">טוען…</div>` : `<div class="muted" style="padding:10px 14px 0;font-size:13px">${r.total.toLocaleString()} מוצרים · מחירים מ${/^\d/.test(whenText(shop.s.at)) ? "-" : ""}${whenText(shop.s.at)}</div>
+      <div class="shop-cats"><button data-shc="*">${I("tag")}<span><b>במבצע</b><small>${r.on_sale.toLocaleString()} מוצרים</small></span></button>
+      ${r.cats.map(([k, label, c]) => `<button data-shc="${k}">${I(k)}<span><b>${esc(label)}</b><small>${c.toLocaleString()}</small></span></button>`).join("")}</div>`;
+    return;
+  }
+  const r = shop.res, chip = (on, attr, label, c) => `<button class="chip ${on ? "on" : ""}" ${attr}>${esc(label)}${c != null ? ` <span>${c}</span>` : ""}</button>`;
+  const title = shop.q ? `״${shop.q}״` : shop.cat ? (shop.info?.cats.find(([k]) => k === shop.cat)?.[1] || "") : "במבצע";
+  el.innerHTML = loading ? `<div class="muted" style="padding:20px;text-align:center">מחפש…</div>` : `
+    <div style="padding:10px 14px 0"><b>${esc(title)}</b> <span class="muted" style="font-size:13px">· ${shop.total.toLocaleString()} מוצרים</span></div>
+    <div class="srch-chips" id="shopChips">${shop.cat && !shop.pick ? chip(!shop.shelf, 'data-shf=""', "הכול") + r.shelves.map(([l, c]) => chip(shop.shelf === l, `data-shf="${esc(l)}"`, l, c)).join("")
+      : chip(!shop.cat, 'data-shg=""', "הכול") + r.cats.map(([k, l, c]) => chip(shop.cat === k, `data-shg="${k}"`, l, c)).join("")}</div>
+    <div class="srch-opts"><label>מיון: <select id="shopSort"><option value="">רגיל</option><option value="price">מחיר</option><option value="unit">הכי זול ל-100 גרם</option></select></label>
+      <label><input type="checkbox" id="shopDeal" ${shop.deal ? "checked" : ""}> רק במבצע</label></div>
+    <div class="srch-list" id="shopRows">${shop.rows.map(shopRow).join("") || `<div class="muted" style="padding:20px;text-align:center">${shop.q ? `אין ״${esc(shop.q)}״ בסניף הזה` : "אין מוצרים בסינון הזה"}</div>`}</div>
+    <button class="shop-more" id="shopMore" ${shop.rows.length >= shop.total ? "hidden" : ""}>עוד מוצרים</button>`;
+  if (loading) return;
+  $("#shopSort").value = shop.sort;
+  shopWatch.disconnect(); shopWatch.observe($("#shopMore"));
+  const row = $("#shopChips"), on = row.querySelector(".on");
+  if (on) { const a = row.getBoundingClientRect(), b = on.getBoundingClientRect(); if (b.left < a.left) row.scrollLeft -= a.left - b.left + 12; }
+}
+// the next products load by themselves a little before the end of the list
+let shopBusy = false;
+const shopNext = async () => { if (shopBusy || shop.level !== 3 || !shop.rows.length || shop.rows.length >= shop.total) return;
+  shopBusy = true; try { await shopLoad(true); } finally { shopBusy = false; } };
+const shopWatch = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) shopNext(); }, { root: $("#shop"), rootMargin: "600px" });
+async function shopAdd(r, d) {
+  let it = onList(r); const n = (it?.qty || 0) + d;
+  if (!it) {
+    const had = new Set(state.items); addSuggestion(r); it = onList(r);
+    if (it) { shop.new.add(it); if (!had.has(it)) srchAdded.add(it); else it.qty = Math.max(1, it.qty || 1); }
+    // the list compares all the stores: replace this branch's price with the whole area's
+    if (it && r.item_code) fetchSuggest(r.item_code, 1).then((x) => { if (x[0]) { it.info = x[0]; renderItems(); } }).catch(() => {});
+    return;
+  }
+  if (n > 0) it.qty = n;
+  else if (srchAdded.has(it)) state.items.splice(state.items.indexOf(it), 1);
+  else it.active = false;  // an old product: back to the library
+  renderItems(); saveListSoon();
+}
+$("#shop").addEventListener("click", async (e) => {
+  const at = (sel) => e.target.closest(sel);
+  if (at("[data-shback]")) return history.back();
+  if (at("[data-shlist]")) { const n = shop.level; shopTo(0); history.go(-n); go("list"); return; }
+  if (at("#shopMore")) return shopNext();
+  const s = at("[data-shs]"); if (s) return shopEnter(shop.stores.find((x) => shopKey(x) === s.dataset.shs));
+  const c = at("[data-shc]"); if (c) { const k = c.dataset.shc; Object.assign(shop, { cat: k === "*" ? "" : k, shelf: "", deal: k === "*", pick: k === "*", q: "" }); $("#shop").scrollTop = 0; return shopLoad(); }
+  const g = at("[data-shg]"); if (g) { shop.cat = g.dataset.shg; return shopLoad(); }
+  const f = at("[data-shf]"); if (f) { shop.shelf = f.dataset.shf; return shopLoad(); }
+  const i = +at("[data-shi]")?.dataset.shi; if (!(i >= 0)) return;
+  const r = shop.rows[i];
+  if (at("[data-shdeal]")) {
+    const old = srch.more?.row; if (old === r) { srch.more = null; return shopRedraw(i); }
+    const m = srch.more = { row: r, price: r.deal.price, chain: r.deal.chain, items: null };
+    if (old) shopRedraw(shop.rows.indexOf(old));
+    shopRedraw(i);
+    try { m.items = await api("/api/deal_items", { ...area(), chains: [shop.s.chain], store_id: shop.s.store_id, code: r.item_code, chain: m.chain, price: m.price }); }
+    catch (err) { toast(err.message); srch.more = null; }
+    return shopRedraw(i);
+  }
+  const b = at("[data-sq]"); if (!b) return;
+  await shopAdd(b.dataset.sm != null ? srch.more.items[+b.dataset.sm] : r, +b.dataset.sq);
+  // the same product may also be a row of its own, or inside the open deal
+  const open = srch.more ? shop.rows.indexOf(srch.more.row) : -1;
+  shopRedraw(i); if (open >= 0 && open !== i) shopRedraw(open);
+  if (b.dataset.sm != null) shop.rows.forEach((x, j) => { if (srch.more.items.some((y) => y.item_code === x.item_code)) shopRedraw(j); });
+  const n = [...shop.new].filter((x) => x.active !== false && state.items.includes(x)).length;
+  $("#shopBar").hidden = !n;
+  $("#shopBar").innerHTML = n ? `<button class="primary" data-shlist>${n === 1 ? "מוצר אחד נוסף" : `${n} מוצרים נוספו`} · לרשימה</button>` : "";
+});
+$("#shop").addEventListener("change", (e) => {
+  if (e.target.id === "shopSort") { shop.sort = e.target.value; shopLoad(); }
+  if (e.target.id === "shopDeal") { shop.deal = e.target.checked; shopLoad(); }
+  if (e.target.id === "shopBranch") {
+    const s = shop.stores.find((x) => x.chain === shop.s.chain && x.store_id === +e.target.value), list = shop.level === 3;
+    shopEnter(s).then(() => { if (list) { renderShopTop(); } }); if (list) shopLoad();
+  }
+});
+let shopTimer;
+$("#shop").addEventListener("input", (e) => {
+  if (e.target.id !== "shopQ") return;
+  clearTimeout(shopTimer);
+  shopTimer = setTimeout(() => {
+    const q = $("#shopQ")?.value.trim() || "";
+    if (q === shop.q || !shop.s) return;
+    if (q.length < 2) { if (!q && shop.level === 3) history.back(); return; }
+    Object.assign(shop, { q, cat: "", shelf: "", deal: false, pick: true }); $("#shop").scrollTop = 0; shopLoad();
+  }, 250);
+});
 
 // ---------- promotions browser ----------
 const pm = { stores: [], selected: [], offset: 0, total: 0, loaded: false, seq: 0, sort: "smart", cat: "", best: false, mine: false };

@@ -36,19 +36,35 @@ def fav_score(plan: Plan, pref: dict | None) -> float:
 
 
 def evaluate(stores: tuple, matches: list[Match], pref: dict | None = None, lean: bool = False) -> Plan:
-    """Each product goes to the cheapest of `stores` (equal price: the favourite chain).
+    """Each product goes to the cheapest of `stores` (equal price: the favourite chain; in the final
+    plan, lean=True, the store where she buys the most, so equal prices never split the basket).
     lean=True: a favourite chain among the stores also gets products that cost at most
     FAV_TOLERANCE more there – she is going there anyway."""
     assignment, total, missing = {}, 0.0, []
+    tied: dict[int, dict] = {}  # product -> {store: cost}, when several stores are equally good for it
     for i, m in enumerate(matches):
         options = [((fav_cost(c, s, pref) if lean else c), _rank(s, pref), c, s)
                    for s in stores if s in m.offers for c in [m.offers[s].cost(m.item.qty)]]
         if not options:
             missing.append(i)
             continue
-        _, _, cost, store = min(options)
+        low, _, cost, store = min(options)
+        if lean:
+            same = {s: c for v, _, c, s in options if v < low + 0.005}
+            if len(same) > 1:
+                tied[i] = same
+                continue
         assignment[i] = store
         total += cost
+    # the same price in several of the stores: no reason to split, all of them go where she buys the most
+    while tied:
+        n = {s: sum(1 for x in assignment.values() if x == s) + sum(1 for t in tied.values() if s in t)
+             for s in {s for t in tied.values() for s in t}}
+        store = min(n, key=lambda s: (-n[s], _rank(s, pref), s))
+        for i in [i for i, t in tied.items() if store in t]:
+            assignment[i] = store
+            total += tied.pop(i)[store]
+    assignment = dict(sorted(assignment.items()))  # keep the order of the list
     used = tuple(s for s in stores if s in assignment.values())
     return Plan(used, assignment, round(total, 2), missing)
 

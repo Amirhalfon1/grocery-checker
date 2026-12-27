@@ -341,12 +341,14 @@ def _best_area_deal(deals: dict, code: str, shelf: dict) -> dict | None:
     return {**_deal_dict(best[1]), "chain": best[2], "unit": round(best[0], 2), "qty": best[1].min_qty} if best else None
 
 
-def deal_items(code: str, chain_name: str, price: str, city_names: list[str], chains: list[str] | None) -> list[dict]:
-    """The other products of a deal shown in the search ("2 ב-14" in one chain): they can be mixed to reach it."""
+def deal_items(code: str, chain_name: str, price: str, city_names: list[str], chains: list[str] | None,
+               store_id: int = 0) -> list[dict]:
+    """The other products of a deal shown in the search ("2 ב-14" in one chain): they can be mixed to reach it.
+    store_id: only what this branch sells."""
     db, code = open_db(), code.lstrip("0")
     products.ensure(db)
     info = area_stores(db, open_cities(), city_names, chains)
-    stores = sorted(k for k in info if CHAINS[k[0]].NAME == chain_name)
+    stores = sorted(k for k in info if CHAINS[k[0]].NAME == chain_name and store_id in (0, k[1]))
     if not stores or not code:
         return []
     chain, ids = stores[0][0], [k[1] for k in stores]
