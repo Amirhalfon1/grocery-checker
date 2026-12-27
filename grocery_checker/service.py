@@ -104,9 +104,14 @@ def run_update(city_names: list[str], chains: list[str] | None, log: Callable[[s
         try:
             stores = chain.fetch_stores()
         except Exception as e:
-            log(f"  ✗ {chain.NAME}: שגיאה בהורדת רשימת סניפים: {e}")
-            continue
-        db.replace_stores(name, stores)
+            # some days a chain publishes prices without its list of branches: use the last one we have
+            stores = [dict(s) for s in db.stores(name)]
+            log(f"  {'•' if stores else '✗'} {chain.NAME}: שגיאה בהורדת רשימת סניפים: {e}"
+                + (" (ממשיכים עם הרשימה הקודמת)" if stores else ""))
+            if not stores:
+                continue
+        else:
+            db.replace_stores(name, stores)
         local = [s for s in stores if in_area(s)]
         log(f"  {chain.NAME}: {len(local)} סניפים באזור (מתוך {len(stores)})")
         for s in local:
