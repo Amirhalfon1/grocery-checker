@@ -36,7 +36,7 @@ jobs:
           CHAINS=$(python -c "from grocery_checker.chains import DEFAULT_CHAINS as d; from grocery_checker.sync import LOCAL_CHAINS as l; print(','.join(c for c in d if c not in l))")
           for pass in 1 2; do   # the second pass only retries what failed
             python -m grocery_checker update --max-age-hours 6 --chains "$CHAINS" \
-              --city "ראשון לציון" --city "רחובות" --city "חולון" --city "נס ציונה"
+              --city "ראשון לציון" --city "רחובות" --city "חולון" --city "נס ציונה" --city "אילת"
             [ "$pass" = 2 ] || sleep 240
           done
       - name: Chains from the home computer

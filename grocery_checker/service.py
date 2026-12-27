@@ -88,6 +88,20 @@ def area_stores(db: DB, cities: Cities, city_names: list[str], chains: list[str]
     return info
 
 
+def cities_status(names: list[str]) -> list[dict]:
+    """For each city: is it a real one, and are there branches with prices in it (prices are downloaded only for some)."""
+    db, cities = open_db(), open_cities()
+    out = []
+    for n in names:
+        try:
+            priced = bool(area_stores(db, cities, [n], None))
+        except UserError:
+            out.append({"city": n, "known": False, "priced": False})
+        else:
+            out.append({"city": n, "known": True, "priced": priced})
+    return out
+
+
 def store_label(key, info) -> str:
     s = info[key]
     return f"{CHAINS[key[0]].NAME} {s['name']} ({s['address']})"

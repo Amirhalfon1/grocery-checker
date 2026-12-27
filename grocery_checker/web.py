@@ -472,6 +472,8 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/deal_items":
                 self._json(service.deal_items(str(body.get("code", "")), str(body.get("chain", "")), str(body.get("price", "")), cities, chains,
                                               int(body.get("store_id") or 0)))
+            elif self.path == "/api/cities":
+                self._json(service.cities_status([str(c) for c in cities][:30]))
             elif self.path == "/api/shop_stores":
                 self._json(shop.stores(cities))
             elif self.path == "/api/shop":

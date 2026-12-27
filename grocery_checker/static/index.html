@@ -558,7 +558,8 @@
         <div class="row" id="cityAddRow" style="padding:0 12px 10px" hidden>
           <input type="text" id="newCity" class="grow" placeholder="שם העיר…">
           <button id="addCity">הוסף</button>
-        </div></div>
+        </div>
+        <div class="muted" id="cityNote" style="padding:0 12px 10px;font-size:13px" hidden></div></div>
       <div class="set-h"><span>רשתות · ★ = מועדפת כשהמחיר שווה</span><span id="chainBulk" hidden><button class="link" id="chainsAll">בחר הכול</button> · <button class="link" id="chainsNone">נקה</button></span></div>
       <div class="set-grp">
         <div style="padding:8px 12px 4px"><input type="search" id="chainQ" placeholder="חיפוש רשת…" style="width:100%"></div>
@@ -1545,8 +1546,19 @@ $("#maxSeg").onclick = (e) => { const n = e.target.closest("[data-n]")?.dataset.
   $("#maxStores").value = n; renderChips(); saveSettings(); };
 $("#chainsAll").onclick = () => { state.selectedChains = state.chains.filter((c) => !c.needs_password).map((c) => c.key); chainsChanged(); };
 $("#chainsNone").onclick = () => { state.selectedChains = []; chainsChanged(); };
-$("#addCity").onclick = () => {
+// prices are downloaded only for some cities: say so, instead of an empty screen
+async function checkCities() {
+  if (PROFILE) return;
+  const r = await api("/api/cities", area()).catch(() => null); if (!r) return;
+  state.noPrices = r.filter((x) => !x.priced && state.selectedCities.includes(x.city)).map((x) => x.city);
+  $("#cityNote").hidden = !state.noPrices.length; $("#cityNote").textContent = noPricesText();
+}
+const noPricesText = () => state.noPrices?.length ? `עדיין אין מחירים ל${state.noPrices.length > 1 ? "ערים האלה" : "עיר הזאת"}: ${state.noPrices.join(", ")}` : "";
+$("#newCity").onkeydown = (e) => { if (e.key === "Enter") $("#addCity").click(); };
+$("#addCity").onclick = async () => {
   const c = $("#newCity").value.trim(); if (!c) return;
+  const found = await api("/api/cities", { cities: [c] }).catch(() => null);
+  if (found && !found[0].known) { toast(`לא נמצאה עיר בשם ״${c}״`); return; }
   if (!state.cities.includes(c)) state.cities.push(c);
   if (!state.selectedCities.includes(c)) state.selectedCities.push(c);
   $("#newCity").value = ""; $("#cityAddRow").hidden = true; renderChips(); saveSettings(); refreshCoverage();
@@ -1584,6 +1596,7 @@ const whenText = (t) => {  // "היום 11:40" · "אתמול 17:46" · "17/12"
   return n < 1 ? `היום ${t.slice(11, 16)}` : n === 1 ? `אתמול ${t.slice(11, 16)}` : `${t.slice(8, 10)}/${t.slice(5, 7)}`;
 };
 async function refreshCoverage() {
+  checkCities();
   if (!state.selectedCities.length) { $("#coverage").textContent = "לא נבחרה עיר"; return; }
   try {
     const stores = await api("/api/coverage", area());
@@ -2814,7 +2827,7 @@ async function openShop() {
   $("#shop").hidden = false; document.documentElement.classList.add("scanning");
   history.pushState({ shop: 1 }, ""); renderShopTop();
   $("#shopBody").innerHTML = `<div class="muted" style="padding:20px;text-align:center">טוען…</div>`;
-  try { shop.stores = await api("/api/shop_stores", area()); } catch (e) { toast(e.message); shop.stores = []; }
+  try { [shop.stores] = await Promise.all([api("/api/shop_stores", area()), checkCities()]); } catch (e) { toast(e.message); shop.stores = []; }
   if (shop.level === 1) renderShop();
 }
 function shopTo(level) {  // the browser's "back" got here
@@ -2885,7 +2898,8 @@ function renderShop(loading) {
     const rows = shopChains();
     el.innerHTML = `<div class="shop-stores">${rows.map(({ s, n }) => `<button data-shs="${shopKey(s)}">${I("store")}<span class="grow"><b>${esc(s.chain_name)}</b>
       <small>${esc(s.name)} · ${s.n.toLocaleString()} מוצרים${n > 1 ? ` · ${n} סניפים` : ""}</small></span><span class="go">${NI('<path d="M15 6l-6 6 6 6"/>')}</span></button>`).join("")
-      || `<div class="muted" style="text-align:center">אין סניפים עם מחירים בערים שנבחרו</div>`}</div>`;
+      || `<div class="muted" style="text-align:center">${esc(noPricesText()) || "אין סניפים עם מחירים בערים שנבחרו"}</div>`}
+      ${rows.length && noPricesText() ? `<div class="muted" style="text-align:center;font-size:13px;padding-top:10px">${esc(noPricesText())}</div>` : ""}</div>`;
     return;
   }
   if (shop.level === 2) {

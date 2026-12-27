@@ -61,7 +61,12 @@ def merge(db_path: Path, extra: Path, log=print) -> None:
             have = {r[0]: r[1] for r in con.execute("SELECT store_id, fetched_at FROM main.fetches WHERE chain = ?", (chain,))}
             mine = {r[0]: r[1] for r in con.execute("SELECT store_id, fetched_at FROM x.fetches WHERE chain = ?", (chain,))}
             if any(mine.get(sid, "") <= at for sid, at in have.items()):
-                log(f"{chain}: נשאר העותק של GitHub")
+                new_ones = [sid for sid in mine if sid not in have]  # e.g. a city just added: only what's missing
+                with con:
+                    for sid in new_ones:
+                        for t in _TABLES:
+                            con.execute(f"INSERT OR IGNORE INTO main.{t} SELECT * FROM x.{t} WHERE chain = ? AND store_id = ?", (chain, sid))
+                log(f"{chain}: נשאר העותק של GitHub" + (f", נוספו {len(new_ones)} סניפים חדשים" if new_ones else ""))
                 continue
         with con:
             for t in _TABLES:
