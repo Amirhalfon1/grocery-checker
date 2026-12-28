@@ -44,8 +44,11 @@ _shops: dict[str, str] | None = None
 def _addresses() -> dict[str, str]:
     global _shops
     if _shops is None:
-        file = Path(__file__).with_name("pictures.json")
-        _shops = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+        here, found = Path(__file__).parent, {}
+        for name in ("pictures.json", "produce.json"):
+            if (here / name).exists():
+                found.update(json.loads((here / name).read_text(encoding="utf-8")))
+        _shops = found  # only when complete: several pictures are asked for at once
     return _shops
 
 
@@ -115,7 +118,8 @@ def _shufersal(code: str) -> bytes | None:
 
 def get(cache_dir: Path, code: str) -> bytes | None:
     known = _addresses().get(code, "")
-    if not code.isdigit() or (len(code) < 8 and not known):  # a chain's own code
+    own = code.isdigit() and len(code) >= 8
+    if not own and not known:  # a chain's own code
         return None
     if known.startswith("="):  # a shortened barcode: the picture of the full one
         bad = cache_dir / f"{code}.none"
@@ -130,7 +134,8 @@ def get(cache_dir: Path, code: str) -> bytes | None:
             return None
         miss.unlink(missing_ok=True)
     # a short code means something else in every chain: only the address collected for it
-    for source in (_rami_levy, _super_pharm, _victory, _from_shops, _shufersal) if len(code) >= 8 else (_from_shops,):
+    # ("veg-lemon": one picture for every lemon, whatever its code; see produce.json)
+    for source in (_rami_levy, _super_pharm, _victory, _from_shops, _shufersal) if own else (_from_shops,):
         try:
             data = source(code)
         except Exception:
@@ -156,8 +161,11 @@ def get_large(cache_dir: Path, code: str) -> bytes | None:
     big = big_dir / f"{code}.jpg"
     if big.exists():
         return big.read_bytes()
-    if len(code) < 8:
-        data = _from_shops(code, 640)
+    if len(code) < 8 or not code.isdigit():
+        try:
+            data = _from_shops(code, 640)
+        except Exception:
+            data = None
         if not _is_image(data):
             return small
         with _lock:
@@ -187,7 +195,7 @@ def get_large(cache_dir: Path, code: str) -> bytes | None:
 
 
 def mark_bad(cache_dir: Path, code: str) -> None:
-    if not code.isdigit():
+    if not code.isdigit() and code not in _addresses():
         return
     cache_dir.mkdir(parents=True, exist_ok=True)
     with _lock:

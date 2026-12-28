@@ -55,6 +55,11 @@ RULES = [[cat, [w.replace("_", " ").lower() for w in words.split()]] for cat, wo
 _PREFIXES = "והבלמש"
 # one pattern per rule: many times faster than trying every keyword
 _RULES_RE = [(cat, re.compile(f" [{_PREFIXES}]?(?:" + "|".join(map(re.escape, words)) + ")")) for cat, words in RULES]
+# rarer fruit and vegetables: only a short name that starts with one ("קולורבי", "אפרסק לבן"), as the same words
+# are also flavours ("ריבת משמש", "משקה בטעם אפרסק"). The page has the same rule (PRODUCE_PICS)
+FRESH = re.compile(r"באק.?צ|בוק.?צ|פאק.?צ|גמבה|גמבות|קולורבי|אספרגוס|ארטישוק|שומר(?= |$)|מנגולד|רוקט|רוקולה|במיה|לוביה|לפת(?= |$)|זוקיני|"
+                   r"קלמנטינ|מנדרינ|פומל|נקטרינ|אפרסק|אפרסמון|משמש|דובדבנ|תאנ|גויאבה|אנונה|פסיפלורה|ליצי|פיטאיה|שסק|רוזמרין|שמפיניון|צנון|שושקה")
+NOT_FRESH = re.compile(r"מיובש|יבש|כבוש|חמוצ|קלוי|טחון|מטוגן|צ.?יפס|מיץ|רסק|ממרח|סלט|פרוס|גבישי|זרעי|תבלין|קפוא|מוקפא|שימור|מסוכר|אבקת|ממולא|מרינדה|חצאי|סירופ")
 _SUGAR_FREE = re.compile(r" (ללא|בלי|דל|מופחת|ללא תוספת) סוכר")
 
 
@@ -71,4 +76,5 @@ def categorize(name: str, weighted: bool = False) -> str:
             if cat == "frozen_packed":  # packed green beans = frozen; by kg = fresh
                 return "produce" if weighted else "frozen"
             return cat
-    return "produce" if weighted else "other"
+    n = n.replace("'", "").strip()
+    return "produce" if weighted or (len(n.split()) <= 3 and FRESH.match(n) and not NOT_FRESH.search(n)) else "other"

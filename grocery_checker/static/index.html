@@ -691,6 +691,57 @@ function produceEmoji(name) {
   const n = " " + String(name || "").replace(/[-–,()]/g, " ");
   return (PRODUCE_EMOJI.find(([re]) => re.test(n)) || [])[1] || "";
 }
+// fruit and vegetables: one picture for each kind, by the name and not by the code (a lemon is a lemon); first match wins.
+// "-" = known, but without a picture yet
+const PRODUCE_PICS = [
+  ["potato-red", "(?:תפוח(?:י)? אדמה|תפוא|תפוד).*אדו"], ["potato", "תפוחי? אדמה|תפוא|תפו א|תפוד"], ["sweet-potato", "בטטה|בטטות"], ["cherry-tomato", "(?:עגבני\\S* )?שרי|עגבניו?ת? שרי|עגבני\\S* .*שרי"],
+  ["tomato", "עגבני"], ["cucumber", "מלפפון|מלפפונים|מלפפוני"], ["zucchini", "זוקיני|קישוא\\S* זוקיני"], ["squash", "קישוא"],
+  ["butternut", "דלורית|קרעה"], ["pumpkin", "דלעת"], ["kohlrabi", "קולורבי"], ["apple-green", "תפוח.*(?:סמיט|ירוק)|גרני סמיט"],
+  ["apple-yellow", "תפוח.*(?:זהוב|מוזהב|גולדן|צהוב)"], ["apple-pink", "תפוח.*פינק|פינק ליידי"], ["apple-gala", "תפוח.*גאלה"], ["apple", "תפוח|תפוחים|תפוחי עץ"],
+  ["pear-red", "אגס.*אדו"], ["pear", "אגס"], ["banana", "בננה|בננות"], ["kumquat", "תפוז סיני|קומקווט"],
+  ["orange", "תפוז(?=\\s|$)|תפוזים"], ["clementine", "קלמנטינ|מנדרינ"], ["grapefruit-yellow", "אשכולי.*(?:צהוב|לבנ)"], ["grapefruit", "אשכולי"],
+  ["pomelit", "פומלית"], ["pomelo", "פומל"], ["lime", "ליים|למון"], ["lemon", "לימון|לימונים"],
+  ["-grapes-red", "ענבים.*(?:אדו|שחור|סגול)"], ["grapes", "ענבים(?!.*(?:אדו|שחור|סגול))"], ["watermelon", "אבטיח"], ["melon", "מלון|מלונים"], ["cherry", "דובדבן|דובדבנים"],
+  ["nectarine", "נקטרינ"], ["peach", "אפרסק"], ["plum-green", "שזיף.*(?:ירוק|צהוב)"], ["plum", "שזיף|שזיפים"],
+  ["apricot", "משמש(?=\\s|$)|משמשים"], ["mango", "מנגו(?=\\s|$)"], ["pineapple", "אננס"], ["kiwi", "קיווי"],
+  ["avocado", "אבוקדו"], ["persimmon", "אפרסמון"], ["pomegranate", "רימון|רימונים"], ["fig", "תאנה|תאנים"],
+  ["passionfruit", "פסיפלורה"], ["guava", "גויאבה|גוייבה"], ["annona", "אנונה"], ["papaya", "פפאיה"],
+  ["pitaya", "פיטאיה|פטיה|פיטהאיה|קובו"], ["sabra", "סברס|צבר(?=\\s|$)"], ["loquat", "שסק"], ["quince", "חבוש"],
+  ["starfruit", "קרמבולה"], ["feijoa", "פגויה|פיגויה|פייג?ויה"], ["lychee", "ליצי"], ["eggplant", "חציל"],
+  ["carrot", "גזר"], ["corn", "תירס"], ["chili-red", "(?:פלפל )?(?:חריף|צ.?ילי).*אדו|אדו\\S* חריף"], ["chili", "פלפל חריף|פלפלים חריפים|צ.?ילי|חריף"],
+  ["pepper-long", "שושקה"], ["pepper-green", "(?:פלפל|גמבה).*ירוק"], ["pepper-light", "פלפל.*בהיר"], ["pepper-yellow", "(?:פלפל|גמבה).*צהוב"],
+  ["pepper-orange", "(?:פלפל|גמבה).*כתום"], ["pepper", "פלפל(?! (?:שחור|לבן|אנגלי|גרוס))|פלפלים|גמבה|גמבות"], ["broccoli", "ברוקולי"], ["cauliflower", "כרובית"],
+  ["-napa", "כרוב סיני"], ["-brussels", "כרוב ניצנים|ניצני כרוב"], ["kohl-red", "כרוב.*(?:סגול|אדו)"], ["cabbage", "כרוב(?=\\s|$)(?!.*(?:סיני|ניצנים))"], ["bokchoy", "באק.?צ.?ו|בוק.?צ.?ו|פאק.?צ.?ו"], ["-baby", "(?:עלי )?בייבי|מיקס חסה|מיקס עלים"], ["-arugula", "רוקט|רוקולה|ארוגולה"], ["lettuce-round", "חס[הת].*(?:אייסברג|עגול)|אייסברג"], ["lettuce", "חסה|חסות|לבבות חסה"],
+  ["spinach", "תרד"], ["chard", "מנגולד|עלי סלק|סלק עלים"], ["-celery-root", "שורש סלרי|סלרי.*(?:שורש|ראש)"], ["celery", "סלרי(?!.*שורש)"], ["beet", "סלק"],
+  ["radish", "צנונית|צנוניות"], ["radish-long", "צנון"], ["turnip", "לפת"], ["fennel", "שומר(?=\\s|$)"],
+  ["artichoke", "ארטישוק(?!.*ירושלמי)"], ["-shallot", "(?:בצלצלי )?שאלוט|בצלצלי שאלוט"], ["garlic", "שום"], ["onion-green", "בצל ירוק|בצלצלי ירוק"], ["onion-red", "בצל.*(?:סגול|אדו)"],
+  ["onion", "בצל|בצלים"], ["leek", "כרישה|לוף"], ["mushroom-wild", "פטריות.*(?:יער|פורטו|שיטאקי)|פורטובלו"], ["mushroom", "פטריות|פטריה|פטרייה|שמפיניון|שמפניון"],
+  ["ginger", "ג.?ינג.?ר|גינגר|זנגביל"], ["okra", "במיה"], ["peas", "אפונה"], ["cowpea", "לוביה|רוביא"],
+  ["fava", "פול(?=\\s|$)"], ["beans-yellow", "שעועית.*צהוב"], ["beans", "שעועית"], ["sprouts", "נבטי|נבטים|נבט(?=\\s|$)"],
+  ["parsley", "פטרוזיליה|פטרוזליה|פטרוסיליה"], ["cilantro", "כוסברה|כוסברא"], ["dill", "שמיר(?=\\s|$)"], ["mint", "נענע"],
+  ["basil", "בזיליקום|בזיל(?=\\s|$)|ריחן"], ["-strawberry", "תות(?=\\s|$)|תותים"], ["-raspberry", "פטל"], ["-chives", "עירית"], ["-herbs", "טימין|קורנית|רוזמרין|מרווה|אורגנו|לואיזה|לימונית"], ["-asparagus", "אספרגוס"], ["-coconut", "קוקוס"], ["-chestnut", "ערמונים"], ["dates-yellow", "תמר.*(?:צהוב|לח)"], ["blueberries", "אוכמניות|אוכמנית"]
+].map(([k, w]) => [k, new RegExp(`(?:^|\\s)[והבלמש]?(?:${w})`)]);
+// in a jar, dried, pickled…: not the fresh one
+const NOT_FRESH = /מיובש|יבשים|מרינדה|חצאי|סירופ|כבוש|חמוצ|קלוי|טחון|מטוגן|צ.?יפס|ציפס|מיץ|רסק|ממרח|סלט|פרוס|גבישי|זרעי|תבלין|קפוא|מוקפא|שימור|מסוכר|אבקת|ממולא|טחונ|יבשה|גומי|טבעי|מחית|מתבל|פולפה|חתוכות דק|חתוך דק|דק דק|לביב|מוחמצ|מבושל|טבעות|שבבי|פלפל.*יבש|שטה|סודני|קורנישו|אצבעות/;
+const FRESH_START = /^(?:(?:מארז|צמד|צרור|שקית|קילו|חצי קילו|בייבי|מיני|ראש|עלי|עלים|שיני|מקלות|פרחי|לבבות) )?/;
+const bareName = (name) => String(name || "").replace(/["'`״׳]/g, "").replace(/[-–,()*\/]/g, " ").trim();
+const produceKind = (n) => (PRODUCE_PICS.find(([, re]) => re.test(n)) || [])[0] || "";
+// "own": a packed product with a barcode of its own keeps its real picture, unless the name is as plain as "חסה מהדרין"
+function producePic(name, own) {
+  const n = bareName(name).replace(FRESH_START, ""), k = NOT_FRESH.test(n) || (own && n.split(/\s+/).length > 3) ? "" : produceKind(n);
+  return !k || k[0] === "-" || imgNone.has("veg-" + k) || n.search(PRODUCE_PICS.find(([x]) => x === k)[1]) ? "" : "veg-" + k;
+}
+// her fixed order of fruit and vegetables, the same in the list, the basket and the store
+const PRODUCE_ORDER = `cucumber tomato cherry-tomato pepper-green pepper-light pepper pepper-yellow pepper-orange pepper-long chili chili-red
+  carrot eggplant squash zucchini onion onion-red -shallot garlic potato potato-red
+  parsley cilantro mint dill celery basil -chives -herbs spinach chard -arugula pumpkin butternut lettuce lettuce-round -baby bokchoy mushroom mushroom-wild
+  cabbage kohl-red -napa -brussels cauliflower broccoli onion-green leek kohlrabi radish radish-long beet turnip fennel -celery-root sweet-potato
+  corn beans beans-yellow peas cowpea fava okra artichoke -asparagus ginger sprouts avocado
+  lemon lime orange pomelo pomelit grapefruit grapefruit-yellow clementine kumquat apple apple-pink apple-gala apple-green apple-yellow pear pear-red kiwi banana
+  -strawberry grapes -grapes-red melon watermelon mango peach nectarine plum plum-green apricot cherry persimmon pomegranate pineapple fig guava annona papaya
+  passionfruit pitaya lychee loquat quince starfruit sabra feijoa blueberries -raspberry dates-yellow -coconut -chestnut`.split(/\s+/);
+const produceRank = (name) => { const i = PRODUCE_ORDER.indexOf(produceKind(bareName(name))); return i < 0 ? 999 : i; };
+const inOrder = (cat, rows, name) => cat !== "produce" || PROFILE ? rows : rows.map((r) => [produceRank(name(r)), r]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 // a product without a picture gets a small line icon of its kind (cheese, meat, shampoo…), never an empty box
 const KIND_ICONS = {
   cheese: '<path d="M3 11 14 5c4 0 7 3 7 6v8H3zM3 11h18"/><circle cx="9" cy="15" r="1.3"/><circle cx="15.5" cy="15.5" r="1"/>',
@@ -816,6 +867,7 @@ window.imgNo = (el) => { imgNone.add(el.dataset.code); el.remove(); };
 function thumb(code, weighted, cls = "", name = "") {
   const kind = kindOf(name || "", !!weighted), emoji = kind === "leaf" && !PROFILE ? produceEmoji(name) : "";
   const icon = emoji || `<svg class="kind" viewBox="0 0 24 24" aria-hidden="true">${KIND_ICONS[kind]}</svg>`;
+  if (kind === "leaf" && !PROFILE) code = producePic(name, code && !weighted && code.length >= 8 && !/^7290000000\d{3}$/.test(code)) || code;
   const img = code && code.length >= 4 && !imgNone.has(code)
     ? `<img src="/api/image/${code}" data-code="${code}" class="${imgHave.has(code) ? "in" : ""}" loading="lazy" decoding="async" alt="" title="לחצי להגדלה" onload="imgOk(this)" onerror="imgNo(this)">` : "";
   return `<div class="thumb ${cls} ${emoji ? "" : "k-" + (KIND_TINT[kind] || "n")}">${icon}${img}</div>`;
@@ -1159,7 +1211,7 @@ async function renderStore() {
   const byCat = (rows) => {
     const g = {}; rows.forEach((r) => (g[catOf(r.it)] ||= []).push(r));
     return catOrder().filter(([k]) => g[k]).map(([k, icon, label]) => `<div class="cat">${icon} ${label}</div>` +
-      g[k].map((r) => `<div class="st-swipe" data-sw="${esc(r.k)}">${row(r)}</div>`).join("")).join("");
+      inOrder(k, g[k], (r) => libName(r.it)).map((r) => `<div class="st-swipe" data-sw="${esc(r.k)}">${row(r)}</div>`).join("")).join("");
   };
   const aside = (title, rows) => !rows.length ? "" : `<details class="st-sec"><summary>${title} <span class="muted">(${rows.length}) · נשארים ברשימה</span> <span class="muted" style="margin-inline-start:auto;font-weight:400">›</span></summary>
       ${rows.map(({ it, k }) => `<div class="st-row">${withQty(thumb(it.pin || "", it.info?.weighted, "sm", it.info?.name || it.name), it.qty)}
@@ -2388,7 +2440,8 @@ function categorize(name, weighted) {
       return cat;
     }
   }
-  return weighted ? "produce" : "other";
+  const b = bareName(name);  // a short name that starts with a fruit or vegetable the rules don't have ("קולורבי")
+  return weighted || (b.split(/\s+/).length <= 3 && !NOT_FRESH.test(b) && PRODUCE_PICS.some(([, re]) => b.search(re) === 0)) ? "produce" : "other";
 }
 // the full search page: the product's first word usually names what it is ("ריבת…", "תירס…"), so a small
 // dictionary of the most common first words decides first; the keyword rules are the fallback
@@ -2424,7 +2477,7 @@ function groupedHtml(indices, row = itemHtml) {
   const by = {};
   indices.forEach((i) => (by[catOf(state.items[i])] ||= []).push(i));
   return catOrder().filter(([k]) => by[k]).map(([k, icon, label]) =>
-    `<div class="cat-h">${icon} ${label} <span class="muted">(${by[k].length})</span></div>${by[k].map(row).join("")}`).join("");
+    `<div class="cat-h">${icon} ${label} <span class="muted">(${by[k].length})</span></div>${inOrder(k, by[k], (i) => libName(state.items[i])).map(row).join("")}`).join("");
 }
 
 // ---------- substitutes: any of several products counts ("any chopped chili garlic") ----------
@@ -2549,7 +2602,7 @@ function byCategory(items, row) {
   const by = {};
   items.forEach((it) => (by[planCat(it)] ||= []).push(it));
   return catOrder().filter(([k]) => by[k]).map(([k, icon, label]) =>
-    `<div class="cat-h">${icon} ${label} <span class="muted">(${by[k].length})</span></div>${by[k].map(row).join("")}`).join("");
+    `<div class="cat-h">${icon} ${label} <span class="muted">(${by[k].length})</span></div>${inOrder(k, by[k], (it) => it.raw).map(row).join("")}`).join("");
 }
 // price per 100 g / 100 ml / unit, small under the price
 const unitHtml = (u) => u ? `<span class="unit-p">${money(u.value)} ל${u.per === "יח׳" ? "" : "-"}${esc(u.per)}</span>` : "";
@@ -2663,7 +2716,7 @@ function produceHtml(list) {
   if (!list?.length) return "";
   return `<div class="store produce-sec">
     <div class="store-h"><span>${I("produce")} פירות וירקות (${list.length})</span><span class="muted" style="font-size:12px;font-weight:400">בכל סופר שנוח</span></div>
-    ${list.map((it) => `<div class="line">
+    ${inOrder("produce", list, (it) => it.raw).map((it) => `<div class="line">
       <input type="checkbox" class="got" data-cart="${esc(produceKey(it))}" data-cost="" ${cart().got[produceKey(it)] ? "checked" : ""} aria-label="לקחתי">
       ${withQty(thumb(it.item_code, !it.item_code || it.item_code.length < 8, "sm", it.raw), it.qty)}
       <div class="what"><div class="a">${esc(it.raw)}</div></div></div>`).join("")}
