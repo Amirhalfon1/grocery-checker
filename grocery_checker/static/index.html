@@ -732,7 +732,7 @@ function producePic(name, own) {
   return !k || k[0] === "-" || imgNone.has("veg-" + k) || n.search(PRODUCE_PICS.find(([x]) => x === k)[1]) ? "" : "veg-" + k;
 }
 // her fixed order of fruit and vegetables, the same in the list, the basket and the store
-const PRODUCE_ORDER = `cucumber tomato cherry-tomato pepper-green pepper-light pepper pepper-yellow pepper-orange pepper-long chili chili-red
+const PRODUCE_ORDER = `cucumber tomato pepper-green pepper-light pepper pepper-yellow pepper-orange pepper-long chili chili-red
   carrot eggplant squash zucchini avocado
   lemon lime orange pomelo pomelit grapefruit grapefruit-yellow clementine kumquat apple apple-pink apple-gala apple-green apple-yellow pear pear-red kiwi banana
   -strawberry grapes -grapes-red melon watermelon mango peach nectarine plum plum-green apricot cherry persimmon pomegranate pineapple fig guava annona papaya
@@ -740,7 +740,7 @@ const PRODUCE_ORDER = `cucumber tomato cherry-tomato pepper-green pepper-light p
   onion onion-red -shallot garlic potato potato-red
   parsley cilantro mint dill celery basil -chives -herbs spinach chard -arugula pumpkin butternut lettuce lettuce-round -baby bokchoy mushroom mushroom-wild
   cabbage kohl-red -napa -brussels cauliflower broccoli onion-green leek kohlrabi radish radish-long beet turnip fennel -celery-root sweet-potato
-  corn beans beans-yellow peas cowpea fava okra artichoke -asparagus ginger sprouts`.split(/\s+/);
+  corn beans beans-yellow peas cowpea fava okra artichoke -asparagus ginger sprouts cherry-tomato`.split(/\s+/);
 const produceRank = (name) => { const i = PRODUCE_ORDER.indexOf(produceKind(bareName(name))); return i < 0 ? 999 : i; };
 const inOrder = (cat, rows, name) => cat !== "produce" || PROFILE ? rows : rows.map((r) => [produceRank(name(r)), r]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 // a product without a picture gets a small line icon of its kind (cheese, meat, shampoo…), never an empty box
